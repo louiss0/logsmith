@@ -17,6 +17,7 @@ The `logsmith` v1 Dart package implemented per `docs/spec-v1.md` (compiled from 
 ## Decisions so far
 
 <!-- one line per closed ticket: gist + link -->
+- [Implement sinks](issues/09-sinks.md): `FileSink`/`RotatingFileSink`/`AsyncHandler`; `RecordAwareSink` seam added for level-aware flush; drop-oldest + fatal drain.
 - [Implement yaml/toml emitters](issues/05-yaml-toml-emitters.md): kind-aware via tree transform; TOML nulls omitted; parse-back tested.
 - [Implement mace emitter](issues/06-mace-emitter.md): canonical Mace print + Mace-lines framing, key sanitization, `$(` escape; oracle gap noted.
 - [Implement theme system](issues/07-theme-system.md): `Style`/`Theme`/`BorderTheme`×25, variants+pairing, color policy (NO_COLOR, Zone override, quantization); OSC-11 probe deferred.
