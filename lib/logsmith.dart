@@ -8,4 +8,5 @@ export 'src/level.dart';
 export 'src/logger.dart';
 export 'src/logger_kind.dart';
 export 'src/record.dart';
+export 'src/sinks.dart';
 export 'src/stream_policy.dart';
