@@ -1,7 +1,7 @@
 # Implement the themed text emitter (all three kinds)
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 04, 07
 
 Implement spec §3.1 `text` row (`docs/spec-v1.md`):
