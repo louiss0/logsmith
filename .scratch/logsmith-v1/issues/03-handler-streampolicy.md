@@ -1,7 +1,7 @@
 # Implement Handler pipeline + StreamPolicy
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 Implement spec §3 and §4 (`docs/spec-v1.md`):

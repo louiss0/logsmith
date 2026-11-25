@@ -18,6 +18,8 @@ The `logsmith` v1 Dart package implemented per `docs/spec-v1.md` (compiled from 
 
 <!-- one line per closed ticket: gist + link -->
 
+- [Implement the core model](issues/01-core-model.md): `Level` int wrapper (success distinct identity), `Attr<T>` closed set + `Attr.any`, immutable `Record`, `LoggerKind`; spec deviation: `final class Level`.
+
 ## Out of scope
 
 - Flutter, network sinks, time-based rotation, isolate formatting (spec §8).

@@ -1,7 +1,7 @@
 # Implement Logger + call-site API + global surface
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 Implement spec §2 (`docs/spec-v1.md`):
