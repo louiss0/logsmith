@@ -1,0 +1,21 @@
+{
+  attrs: {
+    amount: 19.99,
+    customer: {
+      id: 42,
+      note: """hello
+world"""
+    },
+    elapsed: 1500,
+    paid: true,
+    quote: "a=\"b\"",
+    tags: ["api", "priority"],
+    url: "https://example.com/receipt"
+  },
+  caller: "checkout.dart:12",
+  level: "SUCCESS",
+  message: """charged
+receipt ready""",
+  name: "billing",
+  time: "2026-02-03T04:05:06.000Z"
+}

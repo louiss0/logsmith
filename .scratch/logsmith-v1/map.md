@@ -29,6 +29,8 @@ The `logsmith` v1 Dart package implemented per `docs/spec-v1.md` (compiled from 
 - [Implement sinks](issues/09-sinks.md): `FileSink`/`RotatingFileSink`/`AsyncHandler`; `RecordAwareSink` seam added for level-aware flush; drop-oldest + fatal drain.
 - [Implement default themes](issues/10-default-themes.md): 50 `Themes.*` (base16/catppuccin/Gogh), name-string `pair`, derivation table, mocha-latte default.
 
+- [Golden tests, example, and API polish](issues/11-golden-tests-example.md): 18 format/kind file goldens + Mace hazard fixture, parser conformance and ANSI slot checks, runnable API/FileSink tour; Mace native oracle remains unavailable.
+
 ## Out of scope
 
 - Flutter, network sinks, time-based rotation, isolate formatting (spec §8).
