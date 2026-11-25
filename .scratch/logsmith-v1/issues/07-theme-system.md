@@ -1,7 +1,7 @@
 # Implement Style/Theme/BorderTheme + color policy
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 Implement spec §6 (`docs/spec-v1.md`):
@@ -13,3 +13,10 @@ Implement spec §6 (`docs/spec-v1.md`):
 - Color policy: ANSI-stripping wrapper for non-TTY; manual `NO_COLOR`; force-color override; Zone-scoped override for tests; quantization truecolor → 256 → 16.
 
 TDD: ANSI-stripped goldens + style-position assertions; quantization unit tests; NO_COLOR honored.
+
+## Answer
+
+`Style`, `Theme` (~slots incl. error/value sub-slots, `pair`, level-derived border fg), `BorderTheme` 25 sets, color policy (NO_COLOR/force/Zone override/quantization/AnsiSink). Not implemented: OSC-11 probing — `forVariant` accepts detected/manual variant; follow-up noted.
+
+Verification: `dart analyze` clean; 71/71 pass post-merge.
+Commit: `2c0b189` + merge `71ba753` into `integration/logsmith-v1`.
