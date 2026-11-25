@@ -1,7 +1,7 @@
 # Implement Handler pipeline + StreamPolicy
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01
 
 Implement spec §3 and §4 (`docs/spec-v1.md`):
@@ -13,3 +13,10 @@ Implement spec §3 and §4 (`docs/spec-v1.md`):
 - `onSinkError` hook; sink errors never throw (default: fallback line to stderr).
 
 TDD with fake sinks asserting routing per level/threshold/overrides.
+
+## Answer
+
+`Handler` (format tear-off, kinds fail-fast, policy, sink, `onSinkError`) + `StreamPolicy` (.level/.always/.byLevel/.custom, threshold fallback). Additive deviation: `errorSink` test seam; `custom` fn may return null → threshold fallback.
+
+Verification: `dart analyze` clean; tests green post-merge.
+Commit: `2eb0117` (merged into `integration/logsmith-v1`).

@@ -17,8 +17,8 @@ final class Record {
     required this.kind,
     this.caller,
     Zone? zone,
-  })  : attrs = Map.unmodifiable(normalizeAttrs(attrs)),
-        zone = zone ?? Zone.current;
+  }) : attrs = Map.unmodifiable(normalizeAttrs(attrs)),
+       zone = zone ?? Zone.current;
 
   /// When the record was produced.
   final DateTime time;

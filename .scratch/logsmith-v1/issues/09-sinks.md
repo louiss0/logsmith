@@ -1,7 +1,7 @@
 # Implement FileSink, RotatingFileSink, AsyncHandler
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 03
 
 Implement spec §5 (`docs/spec-v1.md`):
