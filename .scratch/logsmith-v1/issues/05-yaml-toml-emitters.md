@@ -1,7 +1,7 @@
 # Implement YAML + TOML emitters
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 04
 
 Implement spec §3.1 (`docs/spec-v1.md`):
