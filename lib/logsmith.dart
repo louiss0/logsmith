@@ -4,6 +4,7 @@
 library;
 
 export 'src/attr.dart';
+export 'src/emitter.dart';
 export 'src/level.dart';
 export 'src/logger_kind.dart';
 export 'src/logsmith_base.dart';
