@@ -2,6 +2,7 @@
 library;
 
 export 'src/attr.dart';
+export 'src/emitter.dart';
 export 'src/handler.dart';
 export 'src/level.dart';
 export 'src/logger.dart';
