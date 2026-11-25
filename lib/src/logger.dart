@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'handler.dart';
+import 'emitter.dart';
 import 'stream_policy.dart';
 import 'level.dart';
 import 'logger_kind.dart';
@@ -245,11 +246,8 @@ final class Logger {
   }
 }
 
-/// Minimal placeholder format for [defaultLogger] until the §3.1 `Emitter`
-/// lands. `'WARN my.service message error'`.
-String _defaultFormat(Record r) =>
-    '${r.level.name}${r.name != null ? ' ${r.name}' : ''} ${r.message}'
-    '${r.error != null ? ' ${r.error}' : ''}';
+/// Default themed terminal format, shared with the public emitter facade.
+String _defaultFormat(Record record) => const Emitter().text(record);
 
 /// The logger behind the top-level [info]/[warning]/… convenience functions.
 /// Swappable — assign your own configured [Logger].
