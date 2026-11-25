@@ -12,6 +12,7 @@ dependencies:
 
 dev_dependencies:
   lints: ^6.0.0
+  yaml: ^3.1.4
   # mace_dart: ^2.0.0  # conformance oracle — blocked: native lib staging not yet
   #                     implemented upstream (build hook breaks `dart run` without it)
   test: ^1.25.6
