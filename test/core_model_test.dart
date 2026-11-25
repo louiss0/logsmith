@@ -79,8 +79,10 @@ void main() {
       expect(normalizeAttrValue(true), isTrue);
       expect(normalizeAttrValue(null), isNull);
       expect(normalizeAttrValue(dt), same(dt));
-      expect(normalizeAttrValue(const Duration(seconds: 2)),
-          const Duration(seconds: 2));
+      expect(
+        normalizeAttrValue(const Duration(seconds: 2)),
+        const Duration(seconds: 2),
+      );
       expect(normalizeAttrValue(uri), same(uri));
     });
 
@@ -166,8 +168,14 @@ void main() {
 
   group('LoggerKind', () {
     test('has the three kinds', () {
-      expect(LoggerKind.values,
-          containsAll([LoggerKind.singleLine, LoggerKind.multiline, LoggerKind.boxed]));
+      expect(
+        LoggerKind.values,
+        containsAll([
+          LoggerKind.singleLine,
+          LoggerKind.multiline,
+          LoggerKind.boxed,
+        ]),
+      );
     });
   });
 }

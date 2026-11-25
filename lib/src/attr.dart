@@ -8,9 +8,11 @@ class Attr<T> {
 
   /// Escape hatch for arbitrary objects; [toJson] must produce a value in
   /// the closed serializable set.
-  Attr.any(this.key, Object? object,
-      {required Object? Function(Object? object) toJson})
-      : value = toJson(object) as T;
+  Attr.any(
+    this.key,
+    Object? object, {
+    required Object? Function(Object? object) toJson,
+  }) : value = toJson(object) as T;
 
   final String key;
   final T value;
@@ -24,7 +26,13 @@ class Attr<T> {
 /// normalized [Attr.value]. Anything else throws [ArgumentError].
 Object? normalizeAttrValue(Object? value) {
   switch (value) {
-    case null || String() || num() || bool() || DateTime() || Duration() || Uri():
+    case null ||
+        String() ||
+        num() ||
+        bool() ||
+        DateTime() ||
+        Duration() ||
+        Uri():
       return value;
     case Attr(:final value):
       return normalizeAttrValue(value);
@@ -46,6 +54,6 @@ Object? normalizeAttrValue(Object? value) {
 
 /// Normalizes an attribute map into `Map<String, Object?>`.
 Map<String, Object?> normalizeAttrs(Map<String, Object?> attrs) => {
-      for (final MapEntry(:key, :value) in attrs.entries)
-        key: normalizeAttrValue(value),
-    };
+  for (final MapEntry(:key, :value) in attrs.entries)
+    key: normalizeAttrValue(value),
+};
