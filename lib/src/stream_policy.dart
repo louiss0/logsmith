@@ -19,9 +19,9 @@ final class StreamPolicy {
     Map<Level, StringSink>? byLevel,
     StringSink? always,
     StringSink? Function(Record record)? custom,
-  })  : _byLevel = byLevel,
-        _always = always,
-        _custom = custom;
+  }) : _byLevel = byLevel,
+       _always = always,
+       _custom = custom;
 
   /// Level routing: records with `level >= threshold` go to [errorSink]
   /// (stderr when null); the rest go to the handler's primary sink.
@@ -41,10 +41,10 @@ final class StreamPolicy {
     Level threshold = Level.warning,
     StringSink? errorSink,
   }) : this._(
-          threshold: threshold,
-          errorSink: errorSink,
-          byLevel: Map.unmodifiable(sinks),
-        );
+         threshold: threshold,
+         errorSink: errorSink,
+         byLevel: Map.unmodifiable(sinks),
+       );
 
   /// Escape hatch: [resolve] picks the sink per record. Returning null
   /// falls back to the threshold rule.
@@ -68,8 +68,7 @@ final class StreamPolicy {
   /// configured sink (stdout by default).
   StringSink resolve(Record record, {required StringSink primary}) {
     final error = errorSink ?? stderr;
-    StringSink thresholdRule() =>
-        record.level >= threshold ? error : primary;
+    StringSink thresholdRule() => record.level >= threshold ? error : primary;
 
     if (_always != null) return _always;
     if (_byLevel != null) return _byLevel[record.level] ?? thresholdRule();

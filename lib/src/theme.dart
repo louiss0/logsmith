@@ -96,6 +96,7 @@ class Theme {
   const Theme({
     this.name = '',
     this.variant = ThemeVariant.dark,
+    this.pair,
     AccentPalette? accents,
     this.levelBadges = const {},
     this.levelGlyph = const Style(),
@@ -131,6 +132,13 @@ class Theme {
 
   final String name;
   final ThemeVariant variant;
+
+  /// Name of the paired opposite-variant sibling theme (e.g.
+  /// `'catppuccin-latte'` from `'catppuccin-mocha'`). Stored as a name rather
+  /// than a `Theme` reference because the pairing is mutually recursive —
+  /// resolve it via `Themes.byName` / `Themes.siblingOf`. Null means
+  /// unpaired: variant auto-switch falls back to the catppuccin default pair.
+  final String? pair;
   final AccentPalette? _accents;
   AccentPalette get accents =>
       _accents ??
@@ -175,17 +183,4 @@ final class ThemePair extends Theme {
   @override
   Theme forVariant(ThemeVariant variant) =>
       variant == ThemeVariant.dark ? dark : light;
-}
-
-/// Minimal default pair. The complete bundled catalog is implemented separately.
-abstract final class Themes {
-  static const catppuccinMocha = Theme(name: 'catppuccin-mocha');
-  static const catppuccinLatte = Theme(
-    name: 'catppuccin-latte',
-    variant: ThemeVariant.light,
-  );
-  static const defaultPair = Theme.pair(
-    dark: catppuccinMocha,
-    light: catppuccinLatte,
-  );
 }

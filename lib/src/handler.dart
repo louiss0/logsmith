@@ -8,10 +8,7 @@ import 'stream_policy.dart';
 ///
 /// The default writes a fallback line to stderr; sink errors never
 /// throw into app code (spec §5 failure model).
-typedef SinkErrorHandler = void Function(
-  Object error,
-  StackTrace stackTrace,
-);
+typedef SinkErrorHandler = void Function(Object error, StackTrace stackTrace);
 
 /// A [StringSink] that wants the [Record] context around each write —
 /// e.g. `FileSink` flushes when `record.level >= flushOn` (spec §5).
@@ -50,8 +47,8 @@ final class Handler {
     this.policy = const StreamPolicy.level(),
     StringSink? sink,
     this.onSinkError,
-  })  : sink = sink ?? stdout,
-        kinds = Set.unmodifiable(kinds) {
+  }) : sink = sink ?? stdout,
+       kinds = Set.unmodifiable(kinds) {
     if (this.kinds.isEmpty) {
       throw ArgumentError.value(kinds, 'kinds', 'must not be empty');
     }
