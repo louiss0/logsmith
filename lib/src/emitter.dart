@@ -9,6 +9,7 @@ import 'record.dart';
 import 'value_tree.dart';
 import 'text_encoder.dart';
 import 'theme.dart';
+import 'themes.dart';
 
 export 'text_encoder.dart' show TextRecordEncoder;
 
@@ -20,8 +21,8 @@ class Emitter {
   const Emitter();
 
   /// Themed terminal output for every logger kind.
-  String text(Record record, {Theme theme = Themes.catppuccinMocha}) =>
-      TextRecordEncoder(theme: theme).encode(record);
+  String text(Record record, {Theme? theme}) =>
+      TextRecordEncoder(theme: theme ?? Themes.catppuccinMocha).encode(record);
 
   /// JSON is frame-free for all kinds; null [indent] means compact output.
   String json(Record record, {int? indent}) =>
@@ -104,7 +105,7 @@ class LogfmtRecordEncoder {
       append(entry.key, entry.value);
     }
     final body = parts.join(' ');
-    return record.kind == LoggerKind.boxed ? renderFrame(record, body) : body;
+    return record.kind == LoggerKind.boxed ? renderFrame(record, body, theme: Themes.catppuccinMocha) : body;
   }
 
   static final _needsQuotes = RegExp(r'[\s="\\\x00-\x1f\x7f]');

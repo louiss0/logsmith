@@ -6,11 +6,12 @@ import 'logger_kind.dart';
 import 'record.dart';
 import 'style.dart';
 import 'theme.dart';
+import 'themes.dart';
 import 'value_tree.dart';
 
 /// The terminal renderer. Scalar conversion is shared with structured emitters.
 class TextRecordEncoder {
-  const TextRecordEncoder({this.theme = Themes.catppuccinMocha});
+  TextRecordEncoder({Theme? theme}) : theme = theme ?? Themes.catppuccinMocha;
   final Theme theme;
   static const supportedKinds = {
     LoggerKind.singleLine,
@@ -135,11 +136,12 @@ String textHeading(Record record, Theme theme) {
 String renderFrame(
   Record record,
   String body, {
-  Theme theme = Themes.catppuccinMocha,
+  Theme? theme,
 }) {
-  final border = theme.borderTheme;
-  final style = theme.borderFor(record.level);
-  final heading = ' ${textHeading(record, theme)} ';
+  final t = theme ?? Themes.catppuccinMocha;
+  final border = t.borderTheme;
+  final style = t.borderFor(record.level);
+  final heading = ' ${textHeading(record, t)} ';
   int width(String s) => stripAnsi(s).runes.length;
   final lines = body.split('\n');
   var inner = width(heading) + 2;
