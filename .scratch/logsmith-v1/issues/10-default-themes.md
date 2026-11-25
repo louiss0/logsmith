@@ -1,7 +1,7 @@
 # Implement the ~50 bundled default themes
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 07
 
 Implement spec §6 bundled set (`docs/spec-v1.md`); corpus decisions in `.scratch/logsmith/issues/09-default-theme-set.md` and research `theme-corpora.md`:
