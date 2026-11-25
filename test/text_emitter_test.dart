@@ -1,0 +1,193 @@
+import 'package:logsmith/logsmith.dart';
+import 'package:test/test.dart';
+
+Record sample(LoggerKind kind, {String message = 'hello\nworld'}) => Record(
+  time: DateTime.utc(2026),
+  level: Level.info,
+  message: message,
+  name: 'svc',
+  attrs: {
+    'nested': {'value': 'a\nb'},
+  },
+  kind: kind,
+);
+
+void main() {
+  const emitter = Emitter();
+  for (final kind in LoggerKind.values) {
+    test('text stripped golden $kind', () {
+      final result = stripAnsi(emitter.text(sample(kind)));
+      const heading = ' INFO  svc 2026-01-01T00:00:00.000Z';
+      if (kind == LoggerKind.singleLine) {
+        expect(result, '$heading hello\\nworld nested.value=a\\nb');
+      } else if (kind == LoggerKind.multiline) {
+        expect(result, '$heading hello\n  │ world\n  │ nested.value=a\n  │ b');
+      } else {
+        expect(
+          result,
+          '╭─ $heading ─╮\n'
+          '│ hello${' ' * 33}│\n'
+          '│   │ world${' ' * 29}│\n'
+          '│   │ nested.value=a${' ' * 20}│\n'
+          '│   │ b${' ' * 33}│\n'
+          '╰${'─' * 39}╯',
+        );
+      }
+    });
+  }
+
+  test('slot positions and per-key overrides', () {
+    const theme = Theme(
+      timestamp: Style(italic: true),
+      message: Style(underline: true),
+      attrKey: Style(bold: true),
+      separator: Style(dim: true),
+      perKey: {'nested.value': Style(inverse: true)},
+    );
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      final text = emitter.text(sample(LoggerKind.multiline), theme: theme);
+      expect(text, contains('\x1b[3m2026-01-01T00:00:00.000Z\x1b[0m'));
+      expect(text, contains('\x1b[4mhello\x1b[0m'));
+      expect(text, contains('\x1b[1mnested.value\x1b[0m'));
+      expect(text, contains('\x1b[7ma\x1b[0m'));
+    });
+  });
+
+  test('typed values, errors, frames and caller use dedicated slots', () {
+    const theme = Theme(
+      value: ValueStyles(
+        number: Style(fg: Color.ansi(1)),
+        boolean: Style(fg: Color.ansi(2)),
+        nullValue: Style(fg: Color.ansi(3)),
+        url: Style(fg: Color.ansi(4)),
+        duration: Style(fg: Color.ansi(5)),
+      ),
+      caller: Style(inverse: true),
+      error: ErrorStyles(
+        type: Style(bold: true),
+        message: Style(italic: true),
+        frameFunction: Style(underline: true),
+        frameLocation: Style(dim: true),
+        note: Style(strikethrough: true),
+      ),
+    );
+    final record = Record(
+      time: DateTime.utc(2026),
+      level: Level.error,
+      message: 'failed',
+      kind: LoggerKind.multiline,
+      caller: 'main:9',
+      attrs: {
+        'n': 42,
+        'b': true,
+        'nil': null,
+        'url': Uri.parse('https://a'),
+        'd': const Duration(microseconds: 5),
+      },
+      error: 'oops',
+      stackTrace: StackTrace.fromString(
+        '#0      run (main.dart:1:2)\nasync gap',
+      ),
+    );
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      final text = emitter.text(record, theme: theme);
+      for (final token in [
+        '\x1b[31m42',
+        '\x1b[32mtrue',
+        '\x1b[33mnull',
+        '\x1b[34mhttps://a',
+        '\x1b[35m5',
+        '\x1b[7mmain:9',
+        '\x1b[1mString',
+        '\x1b[3moops',
+        '\x1b[4mrun',
+        '\x1b[2mmain.dart:1:2',
+        '\x1b[9masync gap',
+      ]) {
+        expect(text, contains(token));
+      }
+    });
+  });
+
+  test(
+    'heading placements and all border glyph sets keep rectangular frames',
+    () {
+      for (final placement in HeadingPlacement.values) {
+        final theme = Theme(
+          borderTheme: BorderTheme(
+            'test',
+            '+',
+            '+',
+            '+',
+            '+',
+            '-',
+            '|',
+            headingPlacement: placement,
+          ),
+        );
+        final text = stripAnsi(
+          emitter.text(
+            sample(LoggerKind.boxed, message: 'x' * 60),
+            theme: theme,
+          ),
+        );
+        final top = text.split('\n').first;
+        final start = top.indexOf(' INFO');
+        expect(
+          start,
+          placement == HeadingPlacement.left
+              ? 3
+              : placement == HeadingPlacement.center
+              ? 14
+              : 26,
+        );
+        expect(text.split('\n').map((s) => s.length).toSet(), hasLength(1));
+      }
+      for (final border in BorderTheme.values) {
+        final text = stripAnsi(
+          emitter.text(
+            sample(LoggerKind.boxed),
+            theme: Theme(borderTheme: border),
+          ),
+        );
+        expect(text, startsWith(border.topLeft));
+        expect(text, endsWith(border.bottomRight));
+        expect(text.split('\n').map((s) => s.length).toSet(), hasLength(1));
+      }
+    },
+  );
+
+  test(
+    'border uses active variant accent and permits an explicit override',
+    () {
+      ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+        final record = sample(LoggerKind.boxed);
+        final light = Themes.catppuccinLatte;
+        expect(
+          emitter.text(record, theme: light),
+          startsWith(light.borderFor(Level.info).apply('╭─')),
+        );
+        const custom = Theme(border: Style(fg: Color.ansi(1), bold: false));
+        expect(emitter.text(record, theme: custom), startsWith('\x1b[31m╭─'));
+        final pair = Theme.pair(dark: custom, light: light);
+        expect(
+          emitter.text(record, theme: pair),
+          emitter.text(record, theme: custom),
+        );
+      });
+    },
+  );
+
+  test('default logger uses the text emitter', () {
+    final record = sample(LoggerKind.singleLine);
+    expect(defaultLogger.handlers.single.format(record), emitter.text(record));
+  });
+
+  test('boxed logfmt uses frame and preserves continuations', () {
+    final result = stripAnsi(emitter.logfmt(sample(LoggerKind.boxed)));
+    expect(result, startsWith('╭─  INFO  svc 2026-01-01T00:00:00.000Z '));
+    expect(result, contains('│ world'));
+    expect(result, contains('attrs.nested.value="a'));
+    expect(result.split('\n').map((s) => s.length).toSet(), hasLength(1));
+  });
+}

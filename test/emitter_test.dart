@@ -133,15 +133,8 @@ void main() {
     },
   );
 
-  test('supported kinds exclude boxed only for logfmt', () {
+  test('supported kinds include boxed', () {
     expect(JsonRecordEncoder.supportedKinds, LoggerKind.values.toSet());
-    expect(LogfmtRecordEncoder.supportedKinds, {
-      LoggerKind.singleLine,
-      LoggerKind.multiline,
-    });
-    expect(
-      () => emitter.logfmt(sample(LoggerKind.boxed)),
-      throwsUnsupportedError,
-    );
+    expect(LogfmtRecordEncoder.supportedKinds, LoggerKind.values.toSet());
   });
 }
