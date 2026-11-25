@@ -17,6 +17,9 @@ The `logsmith` v1 Dart package implemented per `docs/spec-v1.md` (compiled from 
 ## Decisions so far
 
 <!-- one line per closed ticket: gist + link -->
+- [Implement Logger + call-site API](issues/02-logger.md): one `Logger`, three kind ctors, `withAttrs`, caller capture + zoneAttrs opt-ins, swappable `defaultLogger`.
+- [Implement Handler + StreamPolicy](issues/03-handler-streampolicy.md): `format` tear-off seam, kinds fail-fast, `.level/.always/.byLevel/.custom` policies with threshold fallback, `onSinkError` never throws.
+- [Implement Emitter walk + json/logfmt](issues/04-emitter-walk-json-logfmt.md): `Emitter` facade, shared `recordToValueTree`, `json(indent:)` + charm-quoting `logfmt`; boxed seam left for 08.
 
 - [Implement the core model](issues/01-core-model.md): `Level` int wrapper (success distinct identity), `Attr<T>` closed set + `Attr.any`, immutable `Record`, `LoggerKind`; spec deviation: `final class Level`.
 

@@ -1,7 +1,7 @@
 # Implement the Mace emitter
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 04
 
 Implement spec §3.2 (`docs/spec-v1.md`). Full emission grammar, key-sanitization algorithm and worked examples: `.scratch/logsmith/research/mace-emitter-syntax.md`.
