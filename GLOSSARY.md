@@ -12,7 +12,7 @@ A typed key-value pair attached to a Record.
 _Avoid_: field, tag, property
 
 **Logger**:
-The call-site object that creates Records. Comes in two kinds chosen at construction: single-line and multiline.
+The call-site object that creates Records. Comes in three kinds chosen at construction: single-line, multiline, and boxed.
 
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
@@ -27,7 +27,7 @@ A logger kind whose Records render inside a full border frame; the top rule carr
 The pluggable pipeline stage that formats a Record and routes it to a stream. The seam for all output behaviour.
 
 **Formatter**:
-The component inside a Handler that serializes a Record to bytes in a specific format (text, JSON, TOML, YAML, Mace). A typed class with typed options.
+The function inside a Handler that serializes a Record to a String in a specific format (text, JSON, TOML, YAML, Mace, logfmt). Emitter methods provide this function seam; typed encoder classes own format-specific options.
 
 **StreamPolicy**:
 The rule that decides whether a Record goes to stdout or stderr. Defaults to level-based routing (warning+ → stderr) with configurable threshold and overrides.
@@ -36,5 +36,17 @@ The rule that decides whether a Record goes to stdout or stderr. Defaults to lev
 A typed bundle of ANSI styles over fixed slots (level badge, timestamp, key, value, message), applied by the text formatter.
 _Avoid_: color scheme, palette
 
-**MaceFormatter**:
-A formatter that emits each Record as a Mace-syntax output record. Emits syntax only — no `mace` binary involvement.
+**Emitter**:
+The format facade with text, JSON, YAML, TOML, Mace, and logfmt methods. Each method serializes a Record and can be passed to a Handler as its format function.
+
+**MaceRecordEncoder**:
+The encoder that emits each Record as a Mace-syntax output record. Emits syntax only — no `mace` binary involvement.
+
+**BorderTheme**:
+The immutable frame glyph set, heading placement, and weight hint used for boxed text and logfmt output. Distinct from the Theme's border Style.
+
+**RecordAwareSink**:
+A StringSink that receives the Record after each Handler write, allowing level-aware behavior such as FileSink flushing.
+
+**AsyncHandler**:
+A bounded, drop-oldest queue around a Handler that drains off the call path without spawning an isolate. Flush waits for queued writes; fatal Records trigger a drain.
