@@ -9,22 +9,27 @@ import 'level.dart';
 import 'record.dart';
 import 'stream_policy.dart';
 
-/// The spec §5 failure model: sink errors never throw into app code.
-/// Reports through [onSinkError] when given, else a stderr fallback.
-void _reportSinkError(
-  SinkErrorHandler? onSinkError,
-  Object error,
-  StackTrace stackTrace,
-) {
-  final hook = onSinkError;
-  if (hook != null) {
-    hook(error, stackTrace);
-    return;
-  }
+/// Flushes and closes a sink owned by a [Handler] at shutdown (spec §5).
+///
+/// `stdout`/`stderr` are process-shared streams — they are flushed,
+/// never closed. [FileSink]/[RotatingFileSink]/[IOSink] are flushed and
+/// closed; other [StringSink]s (e.g. test fakes) have no async buffer
+/// to drain and are left alone. Errors are reported through
+/// [onSinkError], never thrown.
+Future<void> closeSink(StringSink sink, {SinkErrorHandler? onSinkError}) async {
   try {
-    stderr.writeln('logsmith: sink write failed: $error');
-  } catch (_) {
-    // Nothing left to do — sink errors never throw.
+    if (sink case final FileSink file) {
+      await file.close();
+    } else if (sink case final RotatingFileSink rotating) {
+      rotating.close();
+    } else if (identical(sink, stdout) || identical(sink, stderr)) {
+      await (sink as Stdout).flush();
+    } else if (sink case final IOSink io) {
+      await io.flush();
+      await io.close();
+    }
+  } catch (e, st) {
+    reportSinkError(onSinkError, e, st);
   }
 }
 
@@ -48,7 +53,7 @@ final class FileSink implements RecordAwareSink {
         mode: append ? FileMode.append : FileMode.write,
       );
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
       _sink = null;
     }
   }
@@ -69,7 +74,7 @@ final class FileSink implements RecordAwareSink {
     try {
       _sink?.write(obj);
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -78,7 +83,7 @@ final class FileSink implements RecordAwareSink {
     try {
       _sink?.writeAll(objects, separator);
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -87,7 +92,7 @@ final class FileSink implements RecordAwareSink {
     try {
       _sink?.writeCharCode(charCode);
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -96,7 +101,7 @@ final class FileSink implements RecordAwareSink {
     try {
       _sink?.writeln(obj);
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -111,7 +116,7 @@ final class FileSink implements RecordAwareSink {
       try {
         await _sink?.flush();
       } catch (e, st) {
-        _reportSinkError(onSinkError, e, st);
+        reportSinkError(onSinkError, e, st);
       }
     });
     return _io = task;
@@ -126,7 +131,7 @@ final class FileSink implements RecordAwareSink {
         await sink?.flush();
         await sink?.close();
       } catch (e, st) {
-        _reportSinkError(onSinkError, e, st);
+        reportSinkError(onSinkError, e, st);
       }
     });
     return _io = task;
@@ -196,7 +201,7 @@ final class RotatingFileSink implements RecordAwareSink {
       _file = file.openSync(mode: FileMode.append);
     } catch (e, st) {
       _file = null;
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -214,7 +219,7 @@ final class RotatingFileSink implements RecordAwareSink {
       if (active.existsSync()) active.renameSync(_rotated(1));
       _size = 0;
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     } finally {
       _open();
     }
@@ -228,7 +233,7 @@ final class RotatingFileSink implements RecordAwareSink {
       _file?.writeStringSync(text);
       _size += bytes;
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -241,8 +246,7 @@ final class RotatingFileSink implements RecordAwareSink {
   }
 
   @override
-  void writeCharCode(int charCode) =>
-      _writeText(String.fromCharCode(charCode));
+  void writeCharCode(int charCode) => _writeText(String.fromCharCode(charCode));
 
   @override
   void writeln([Object? obj = '']) => _writeText('$obj\n');
@@ -257,7 +261,7 @@ final class RotatingFileSink implements RecordAwareSink {
     try {
       _file?.flushSync();
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
@@ -269,7 +273,7 @@ final class RotatingFileSink implements RecordAwareSink {
       file?.flushSync();
       file?.closeSync();
     } catch (e, st) {
-      _reportSinkError(onSinkError, e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 }
@@ -331,7 +335,7 @@ final class AsyncHandler {
   void _enqueue(Record record) {
     try {
       if (_closed) {
-        _reportSinkError(
+        reportSinkError(
           _onSinkError,
           StateError('logsmith: record dropped — async handler is closed'),
           StackTrace.current,
@@ -340,7 +344,7 @@ final class AsyncHandler {
       }
       if (_queue.length >= _capacity) {
         _queue.removeFirst();
-        _reportSinkError(
+        reportSinkError(
           _onSinkError,
           StateError('logsmith: queue full — dropped oldest record'),
           StackTrace.current,
@@ -353,7 +357,7 @@ final class AsyncHandler {
         _scheduleDrain();
       }
     } catch (e, st) {
-      _reportSinkError(_onSinkError, e, st);
+      reportSinkError(_onSinkError, e, st);
     }
   }
 
@@ -372,7 +376,7 @@ final class AsyncHandler {
       try {
         _inner.handle(record);
       } catch (e, st) {
-        _reportSinkError(_onSinkError, e, st);
+        reportSinkError(_onSinkError, e, st);
       }
     }
   }
@@ -381,11 +385,18 @@ final class AsyncHandler {
   /// guarantees every record enqueued so far has been delivered.
   Future<void> flush() async => _drainSync();
 
-  /// Drains the queue and stops accepting records. Enqueues after close
-  /// are dropped and reported through [onSinkError].
+  /// Drains the queue and stops accepting records, then flushes and
+  /// closes every sink the inner handler can route to (spec §5 — a
+  /// buffered `FileSink` must not lose error-triggered flushes on
+  /// shutdown). `stdout`/`stderr` are flushed but never closed.
+  /// Enqueues after close are dropped and reported through
+  /// [onSinkError]. Sink errors are reported, not thrown.
   Future<void> close() async {
     _drainSync();
     _closed = true;
+    for (final sink in _inner.sinks) {
+      await closeSink(sink, onSinkError: _onSinkError);
+    }
   }
 }
 

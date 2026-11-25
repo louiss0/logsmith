@@ -191,7 +191,7 @@ void main() {
   });
 
   test('paired variants own accents and border inherits active level', () {
-    const pair = Theme.pair(
+    const pair = ThemePair(
       dark: Theme(variant: ThemeVariant.dark),
       light: Theme(variant: ThemeVariant.light),
     );
@@ -210,5 +210,35 @@ void main() {
     expect(custom.borderFor(Level.error).fg, const Color.ansi(5));
     expect(custom.borderFor(Level.error).bold, isFalse);
     expect(Themes.catppuccinMocha.variant, ThemeVariant.dark);
+  });
+
+  test('forVariant resolves the declared pair through the catalog', () {
+    // Paired bundled themes switch to their declared sibling.
+    expect(
+      Themes.catppuccinMocha.forVariant(ThemeVariant.light),
+      same(Themes.catppuccinLatte),
+    );
+    expect(
+      Themes.catppuccinLatte.forVariant(ThemeVariant.dark),
+      same(Themes.catppuccinMocha),
+    );
+    // Same-variant requests return the theme itself.
+    expect(
+      Themes.catppuccinMocha.forVariant(ThemeVariant.dark),
+      same(Themes.catppuccinMocha),
+    );
+    // Unpaired themes fall back to the catppuccin default pair side.
+    const orphan = Theme(name: 'orphan', variant: ThemeVariant.dark);
+    expect(orphan.forVariant(ThemeVariant.light), same(Themes.catppuccinLatte));
+    // A pair name that resolves to the wrong variant also falls back.
+    const mismatched = Theme(
+      name: 'm',
+      variant: ThemeVariant.light,
+      pair: 'catppuccin-mocha',
+    );
+    expect(
+      mismatched.forVariant(ThemeVariant.dark),
+      same(Themes.catppuccinMocha),
+    );
   });
 }

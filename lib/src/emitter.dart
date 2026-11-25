@@ -41,7 +41,9 @@ class Emitter {
   String mace(Record record) => const MaceRecordEncoder().encode(record);
 
   /// Dot-flattened key/value output, without a trailing record terminator.
-  String logfmt(Record record) => const LogfmtRecordEncoder().encode(record);
+  /// Boxed records use the border frame, themed like [text] via [theme].
+  String logfmt(Record record, {Theme? theme}) =>
+      LogfmtRecordEncoder(theme: theme).encode(record);
 
   /// YAML document; multiline/boxed strings use `|` block scalars.
   String yaml(Record record) => const YamlRecordEncoder().encode(record);
@@ -54,11 +56,7 @@ class Emitter {
 class JsonRecordEncoder {
   const JsonRecordEncoder({this.indent});
 
-  static const supportedKinds = {
-    LoggerKind.singleLine,
-    LoggerKind.multiline,
-    LoggerKind.boxed,
-  };
+  static const supportedKinds = LoggerKinds.all;
 
   /// Number of spaces per indentation level; null emits compact JSON.
   final int? indent;
@@ -79,13 +77,13 @@ class JsonRecordEncoder {
 /// Quoting uses JSON escapes, with literal newline continuations for multiline
 /// records. Boxed records use the same themed frame as the text encoder.
 class LogfmtRecordEncoder {
-  const LogfmtRecordEncoder();
+  const LogfmtRecordEncoder({this.theme});
 
-  static const supportedKinds = {
-    LoggerKind.singleLine,
-    LoggerKind.multiline,
-    LoggerKind.boxed,
-  };
+  static const supportedKinds = LoggerKinds.all;
+
+  /// Theme for the boxed border frame (defaults to catppuccin mocha,
+  /// like [TextRecordEncoder]); irrelevant for other kinds.
+  final Theme? theme;
 
   String encode(Record record) {
     final parts = <String>[];
@@ -105,7 +103,9 @@ class LogfmtRecordEncoder {
       append(entry.key, entry.value);
     }
     final body = parts.join(' ');
-    return record.kind == LoggerKind.boxed ? renderFrame(record, body, theme: Themes.catppuccinMocha) : body;
+    return record.kind == LoggerKind.boxed
+        ? renderFrame(record, body, theme: theme ?? Themes.catppuccinMocha)
+        : body;
   }
 
   static final _needsQuotes = RegExp(r'[\s="\\\x00-\x1f\x7f]');
@@ -163,16 +163,9 @@ Object? _omitNulls(Object? value) => switch (value) {
 class YamlRecordEncoder {
   const YamlRecordEncoder();
 
-  static const supportedKinds = {
-    LoggerKind.singleLine,
-    LoggerKind.multiline,
-    LoggerKind.boxed,
-  };
+  static const supportedKinds = LoggerKinds.all;
 
   String encode(Record record) {
-    if (!supportedKinds.contains(record.kind)) {
-      throw UnsupportedError('yaml does not support ${record.kind.name}');
-    }
     return YamlWriter().write(
       _escapeNewlinesForSingleLine(
         recordToValueTree(record),
@@ -192,16 +185,9 @@ class YamlRecordEncoder {
 class TomlRecordEncoder {
   const TomlRecordEncoder();
 
-  static const supportedKinds = {
-    LoggerKind.singleLine,
-    LoggerKind.multiline,
-    LoggerKind.boxed,
-  };
+  static const supportedKinds = LoggerKinds.all;
 
   String encode(Record record) {
-    if (!supportedKinds.contains(record.kind)) {
-      throw UnsupportedError('toml does not support ${record.kind.name}');
-    }
     final tree = _omitNulls(
       _escapeNewlinesForSingleLine(
         recordToValueTree(record),

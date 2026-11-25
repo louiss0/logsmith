@@ -64,6 +64,16 @@ final class StreamPolicy {
   final StringSink? _always;
   final StringSink? Function(Record record)? _custom;
 
+  /// Every sink explicitly declared by this policy ([errorSink],
+  /// `always`, `byLevel` values) — not the default stderr/primary
+  /// fallbacks and not custom-resolved sinks. Lets `AsyncHandler.close`
+  /// find sinks worth flushing (spec §5).
+  Iterable<StringSink> get declaredSinks => {
+    ?errorSink,
+    ?_always,
+    ...?_byLevel?.values,
+  };
+
   /// Resolves the sink for [record]. [primary] is the handler's
   /// configured sink (stdout by default).
   StringSink resolve(Record record, {required StringSink primary}) {

@@ -10,6 +10,29 @@ import 'stream_policy.dart';
 /// throw into app code (spec §5 failure model).
 typedef SinkErrorHandler = void Function(Object error, StackTrace stackTrace);
 
+/// The single sink-error reporting path shared by [Handler] and the
+/// sinks in `sinks.dart` (spec §5 failure model: sink errors never
+/// throw into app code). Reports through [onSinkError] when given,
+/// else writes a fallback line to stderr.
+///
+/// Internal to the package — not part of the stable API surface.
+void reportSinkError(
+  SinkErrorHandler? onSinkError,
+  Object error,
+  StackTrace stackTrace,
+) {
+  final hook = onSinkError;
+  if (hook != null) {
+    hook(error, stackTrace);
+    return;
+  }
+  try {
+    stderr.writeln('logsmith: sink write failed: $error');
+  } catch (_) {
+    // Nothing left to do — sink errors never throw.
+  }
+}
+
 /// A [StringSink] that wants the [Record] context around each write —
 /// e.g. `FileSink` flushes when `record.level >= flushOn` (spec §5).
 ///
@@ -27,11 +50,25 @@ final class Handler {
   /// Creates a handler.
   ///
   /// [format] is the formatter seam — anything with the shape
-  /// `String Function(Record)` works (e.g. `emitter.json`).
+  /// `String Function(Record)` works (e.g. `emitter.json`). A tear-off
+  /// erases the originating encoder's identity, so a handler cannot
+  /// introspect which kinds the bound formatter supports — the
+  /// authoritative kind/format check is therefore the `Logger`
+  /// constructor's validation of [kinds] against the logger's kind
+  /// (spec §3 "kind/format mismatch fails fast at wiring").
   ///
   /// [kinds] declares the logger kinds this handler supports; it must
   /// be non-empty (default: all [LoggerKind] values). A record whose
   /// [Record.kind] is not declared fails fast with an [ArgumentError].
+  ///
+  /// [zoneAttrs] maps attr names to zone keys (spec §2 opt-in zone
+  /// reading): before formatting, [handle] reads each key from
+  /// `record.zone` (the zone captured at record creation, following
+  /// the `LogRecord.zone` precedent) and merges the resolved values
+  /// into the record's attrs at the lowest precedence — record attrs
+  /// win over zone-sourced attrs. Absent zone keys contribute nothing.
+  /// This is the handler-side counterpart of `Logger.zoneAttrs`, which
+  /// stamps zone attrs at record creation; both may be used together.
   ///
   /// [policy] resolves the stream per record (default:
   /// `const StreamPolicy.level()` — warning+ → stderr). [sink] is the
@@ -39,16 +76,14 @@ final class Handler {
   /// sink failures; the default writes a fallback line to stderr.
   Handler({
     required this.format,
-    Set<LoggerKind> kinds = const {
-      LoggerKind.singleLine,
-      LoggerKind.multiline,
-      LoggerKind.boxed,
-    },
+    Set<LoggerKind> kinds = LoggerKinds.all,
     this.policy = const StreamPolicy.level(),
     StringSink? sink,
     this.onSinkError,
+    Map<String, Object?> zoneAttrs = const {},
   }) : sink = sink ?? stdout,
-       kinds = Set.unmodifiable(kinds) {
+       kinds = Set.unmodifiable(kinds),
+       _zoneAttrs = Map.unmodifiable(zoneAttrs) {
     if (this.kinds.isEmpty) {
       throw ArgumentError.value(kinds, 'kinds', 'must not be empty');
     }
@@ -69,8 +104,16 @@ final class Handler {
   /// Observes sink write failures; see [SinkErrorHandler].
   final SinkErrorHandler? onSinkError;
 
+  /// Attr name → zone key, read from `record.zone` before formatting.
+  final Map<String, Object?> _zoneAttrs;
+
   /// Whether [kind] is among the declared [kinds].
   bool supports(LoggerKind kind) => kinds.contains(kind);
+
+  /// Every sink this handler may route to: the primary [sink] plus any
+  /// sinks declared by [policy]. Used by `AsyncHandler.close` to flush
+  /// and close inner sinks on shutdown (spec §5).
+  Set<StringSink> get sinks => {sink, ...policy.declaredSinks};
 
   /// Formats [record] and writes it plus a newline to the resolved
   /// sink. Throws [ArgumentError] when [Record.kind] is not supported.
@@ -84,27 +127,30 @@ final class Handler {
             '(declared: ${kinds.join(', ')})',
       );
     }
-    final target = policy.resolve(record, primary: sink);
+    final effective = _mergeZoneAttrs(record);
+    final target = policy.resolve(effective, primary: sink);
     try {
       target
-        ..write(format(record))
+        ..write(format(effective))
         ..write('\n');
-      if (target is RecordAwareSink) target.afterWrite(record);
+      if (target is RecordAwareSink) target.afterWrite(effective);
     } catch (e, st) {
-      _reportSinkError(e, st);
+      reportSinkError(onSinkError, e, st);
     }
   }
 
-  void _reportSinkError(Object error, StackTrace stackTrace) {
-    final hook = onSinkError;
-    if (hook != null) {
-      hook(error, stackTrace);
-      return;
-    }
-    try {
-      stderr.writeln('logsmith: sink write failed: $error');
-    } catch (_) {
-      // Nothing left to do — sink errors never throw.
-    }
+  /// Merges [zoneAttrs]-mapped values from `record.zone` into the
+  /// record's attrs, at the lowest precedence (record attrs win).
+  Record _mergeZoneAttrs(Record record) {
+    if (_zoneAttrs.isEmpty) return record;
+    final zone = record.zone;
+    final merged = <String, Object?>{
+      for (final MapEntry(:key, :value) in _zoneAttrs.entries)
+        if (zone[value] != null) key: zone[value],
+      ...record.attrs,
+    };
+    return merged.length == record.attrs.length
+        ? record
+        : record.copyWith(attrs: merged);
   }
 }

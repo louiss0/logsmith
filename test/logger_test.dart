@@ -40,6 +40,17 @@ void main() {
       final log = Logger.multiline(name: 'billing');
       expect(log.name, 'billing');
     });
+
+    test('a kind/format mismatch fails fast at wiring', () {
+      final narrow = Handler(
+        format: (r) => r.message,
+        kinds: {LoggerKind.singleLine},
+      );
+      expect(() => Logger.multiline(handlers: [narrow]), throwsArgumentError);
+      expect(() => Logger.boxed(handlers: [narrow]), throwsArgumentError);
+      // A matching handler wires fine.
+      expect(Logger.singleLine(handlers: [narrow]).handlers, [narrow]);
+    });
   });
 
   group('dispatch', () {

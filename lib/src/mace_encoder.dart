@@ -26,11 +26,7 @@ import 'value_tree.dart';
 class MaceRecordEncoder {
   const MaceRecordEncoder();
 
-  static const supportedKinds = {
-    LoggerKind.singleLine,
-    LoggerKind.multiline,
-    LoggerKind.boxed,
-  };
+  static const supportedKinds = LoggerKinds.all;
 
   /// Globally reserved words that can never be field names (Mace spec §3.1).
   static const _reserved = {
@@ -50,9 +46,6 @@ class MaceRecordEncoder {
   );
 
   String encode(Record record) {
-    if (!supportedKinds.contains(record.kind)) {
-      throw UnsupportedError('mace does not support ${record.kind.name}');
-    }
     final pretty = record.kind != LoggerKind.singleLine;
     return _record(recordToValueTree(record), 0, pretty, isRoot: true);
   }

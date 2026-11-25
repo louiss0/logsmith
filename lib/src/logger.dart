@@ -65,7 +65,20 @@ final class Logger {
     Map<String, Object?> zoneAttrs,
     this._attrs,
   ) : _handlers = List.unmodifiable(handlers),
-      _zoneAttrs = Map.unmodifiable(zoneAttrs);
+      _zoneAttrs = Map.unmodifiable(zoneAttrs) {
+    // Spec §3 — a kind/format mismatch fails fast at wiring, not on the
+    // first emitted record.
+    for (final handler in _handlers) {
+      if (!handler.supports(_kind)) {
+        throw ArgumentError.value(
+          _kind,
+          'handlers',
+          'handler does not support this logger kind '
+              '(declared: ${handler.kinds.join(', ')})',
+        );
+      }
+    }
+  }
 
   /// The rendering kind chosen at construction.
   LoggerKind get kind => _kind;
