@@ -1,7 +1,7 @@
 # Implement the core model: Level, Attr, Record, LoggerKind
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: none
 
 Implement spec §1 (`docs/spec-v1.md`):
@@ -12,3 +12,10 @@ Implement spec §1 (`docs/spec-v1.md`):
 - `LoggerKind` enum: singleLine, multiline, boxed.
 
 TDD. Verify: `dart test`, `dart analyze`.
+
+## Answer
+
+Implemented `Level` (int wrapper, statics + `Level.custom`; `final class` since spec's `abstract final` + const factory can't compile), `Attr<T>` + `Attr.any` + closed-set normalization, immutable `Record` (incl. `caller`, `zone`), `LoggerKind` enum. Deviations recorded in subagent report and code comments.
+
+Verification: `dart analyze` clean; `dart test` 15/15 pass.
+Commit: `213a68f` (merged via merge commit into `integration/logsmith-v1`).

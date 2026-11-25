@@ -1,7 +1,7 @@
 # Implement Style/Theme/BorderTheme + color policy
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 Implement spec §6 (`docs/spec-v1.md`):

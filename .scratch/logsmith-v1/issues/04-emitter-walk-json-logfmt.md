@@ -1,7 +1,7 @@
 # Implement Emitter facade skeleton + shared value walk + JSON & logfmt emitters
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 
 Implement spec §3.1 (`docs/spec-v1.md`), the foundation other emitters hang off:
