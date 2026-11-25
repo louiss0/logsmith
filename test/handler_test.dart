@@ -45,14 +45,13 @@ Record rec(
   Level level, {
   String message = 'msg',
   LoggerKind kind = LoggerKind.singleLine,
-}) =>
-    Record(
-      time: DateTime.utc(2026, 1, 1),
-      level: level,
-      message: message,
-      kind: kind,
-      zone: Zone.current,
-    );
+}) => Record(
+  time: DateTime.utc(2026, 1, 1),
+  level: level,
+  message: message,
+  kind: kind,
+  zone: Zone.current,
+);
 
 String fmt(Record r) => '${r.level.name}: ${r.message}';
 
@@ -84,10 +83,7 @@ void main() {
     });
 
     test('rejects an empty kinds set at wiring', () {
-      expect(
-        () => Handler(format: fmt, kinds: {}),
-        throwsArgumentError,
-      );
+      expect(() => Handler(format: fmt, kinds: {}), throwsArgumentError);
     });
 
     test('kind mismatch fails fast when handling', () {
@@ -166,7 +162,12 @@ void main() {
       ]) {
         h.handle(rec(l));
       }
-      expect(out.lines, ['TRACE: msg', 'DEBUG: msg', 'INFO: msg', 'SUCCESS: msg']);
+      expect(out.lines, [
+        'TRACE: msg',
+        'DEBUG: msg',
+        'INFO: msg',
+        'SUCCESS: msg',
+      ]);
       expect(err.lines, ['WARN: msg', 'ERROR: msg', 'FATAL: msg']);
     });
 
@@ -210,8 +211,7 @@ void main() {
       final err = FakeSink();
       final h = Handler(
         format: fmt,
-        policy:
-            StreamPolicy.byLevel({Level.fatal: file}, errorSink: err),
+        policy: StreamPolicy.byLevel({Level.fatal: file}, errorSink: err),
         sink: out,
       );
       h.handle(rec(Level.fatal)); // mapped → file
@@ -247,9 +247,7 @@ void main() {
       final b = FakeSink();
       final h = Handler(
         format: fmt,
-        policy: StreamPolicy.custom(
-          (r) => r.level == Level.fatal ? b : a,
-        ),
+        policy: StreamPolicy.custom((r) => r.level == Level.fatal ? b : a),
         sink: FakeSink(),
       );
       h.handle(rec(Level.info));

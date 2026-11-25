@@ -8,6 +8,7 @@ export 'src/emitter.dart';
 export 'src/handler.dart';
 export 'src/style.dart';
 export 'src/theme.dart';
+export 'src/themes.dart';
 export 'src/level.dart';
 export 'src/logger.dart';
 export 'src/logger_kind.dart';

@@ -8,10 +8,7 @@ import 'stream_policy.dart';
 ///
 /// The default writes a fallback line to stderr; sink errors never
 /// throw into app code (spec §5 failure model).
-typedef SinkErrorHandler = void Function(
-  Object error,
-  StackTrace stackTrace,
-);
+typedef SinkErrorHandler = void Function(Object error, StackTrace stackTrace);
 
 /// The pluggable pipeline stage: formats a [Record] and routes it to
 /// exactly one sink (spec §3). Fan-out = multiple handlers.
@@ -39,8 +36,8 @@ final class Handler {
     this.policy = const StreamPolicy.level(),
     StringSink? sink,
     this.onSinkError,
-  })  : sink = sink ?? stdout,
-        kinds = Set.unmodifiable(kinds) {
+  }) : sink = sink ?? stdout,
+       kinds = Set.unmodifiable(kinds) {
     if (this.kinds.isEmpty) {
       throw ArgumentError.value(kinds, 'kinds', 'must not be empty');
     }
