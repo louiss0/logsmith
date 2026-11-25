@@ -1,7 +1,7 @@
 # Golden test suite + example + API polish
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 05, 06, 08, 09, 10
 
 Spec §7 (`docs/spec-v1.md`):

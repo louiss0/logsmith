@@ -1,7 +1,7 @@
 # Implement the themed text emitter (all three kinds)
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 04, 07
 
 Implement spec §3.1 `text` row (`docs/spec-v1.md`):
@@ -15,3 +15,10 @@ Implement spec §3.1 `text` row (`docs/spec-v1.md`):
 - Wire `boxed` support into `logfmt` now that border rendering exists (ticket 04 left the seam).
 
 TDD: ANSI-stripped goldens per kind + style-position assertions on a small test theme.
+
+## Answer
+
+`Emitter.text` + `TextRecordEncoder`: all three kinds, themed slots, `  │ ` continuations, boxed frame w/ heading + level-colored border, error/caller slots; boxed wired into logfmt; `defaultLogger` uses real emitter. Note: frame width counts runes (CJK/emoji may misalign).
+
+Verification: `dart analyze` clean; tests green post-merge.
+Commit: `6de2569` (merged into `integration/logsmith-v1`).
