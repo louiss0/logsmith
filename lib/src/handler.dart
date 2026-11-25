@@ -10,6 +10,17 @@ import 'stream_policy.dart';
 /// throw into app code (spec §5 failure model).
 typedef SinkErrorHandler = void Function(Object error, StackTrace stackTrace);
 
+/// A [StringSink] that wants the [Record] context around each write —
+/// e.g. `FileSink` flushes when `record.level >= flushOn` (spec §5).
+///
+/// [Handler.handle] calls [afterWrite] once per record, immediately
+/// after the line has been written. Errors thrown by [afterWrite] are
+/// reported through the same sink-error path — they never propagate.
+abstract interface class RecordAwareSink implements StringSink {
+  /// Called after the formatted line for [record] has been written.
+  void afterWrite(Record record);
+}
+
 /// The pluggable pipeline stage: formats a [Record] and routes it to
 /// exactly one sink (spec §3). Fan-out = multiple handlers.
 final class Handler {
@@ -78,6 +89,7 @@ final class Handler {
       target
         ..write(format(record))
         ..write('\n');
+      if (target is RecordAwareSink) target.afterWrite(record);
     } catch (e, st) {
       _reportSinkError(e, st);
     }

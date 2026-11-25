@@ -1,7 +1,7 @@
 # Implement FileSink, RotatingFileSink, AsyncHandler
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 03
 
 Implement spec §5 (`docs/spec-v1.md`):
@@ -12,3 +12,10 @@ Implement spec §5 (`docs/spec-v1.md`):
 - Failure model: sink errors never throw into app code; `onSinkError` hook (default: fallback line to stderr); AsyncHandler reports queue drops through the same hook.
 
 TDD: temp-dir file tests, rotation boundary tests, queue-drop and flush-on-fatal tests, error-swallow tests.
+
+## Answer
+
+`FileSink` (flushOn via new `RecordAwareSink.afterWrite` seam), `RotatingFileSink` (sync RandomAccessFile I/O for Windows-safe rename, maxFiles = retained backups), `AsyncHandler` (bounded drop-oldest queue, sync drain on fatal, `.handler` view for Logger interop). Errors via `onSinkError`, never throw.
+
+Verification: `dart analyze` clean; 117/117 pass post-merge.
+Commit: `5272774` (merged into `integration/logsmith-v1`).
