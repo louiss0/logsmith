@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'logger_kind.dart';
+import 'mace_encoder.dart';
 import 'record.dart';
 import 'value_tree.dart';
 
@@ -14,6 +15,18 @@ class Emitter {
   /// JSON is frame-free for all kinds; null [indent] means compact output.
   String json(Record record, {int? indent}) =>
       JsonRecordEncoder(indent: indent).encode(record);
+
+  /// One Mace-syntax output record per entry — a bare `{ key: value }`
+  /// literal, which is a complete valid Mace document. A log stream is an
+  /// application-level "Mace-lines" framing: one record per entry.
+  ///
+  /// Canonical print: sorted keys, 2-space indents, double-quoted strings,
+  /// no trailing comma. `singleLine` records emit one compact line;
+  /// `multiline`/`boxed` emit the multi-line print with `"""` block
+  /// strings for values containing newlines. Absent/`null` attrs are
+  /// omitted (Mace has no nested null); non-finite numbers emit as the
+  /// documented `"NaN"`/`"Infinity"`/`"-Infinity"` string fallback.
+  String mace(Record record) => const MaceRecordEncoder().encode(record);
 
   /// Dot-flattened key/value output, without a trailing record terminator.
   String logfmt(Record record) => const LogfmtRecordEncoder().encode(record);
