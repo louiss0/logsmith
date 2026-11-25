@@ -13,4 +13,5 @@ export 'src/logger.dart';
 export 'src/logger_kind.dart';
 export 'src/mace_encoder.dart';
 export 'src/record.dart';
+export 'src/sinks.dart';
 export 'src/stream_policy.dart';
