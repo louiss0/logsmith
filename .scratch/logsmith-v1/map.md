@@ -1,0 +1,23 @@
+# logsmith-v1 — Implementation Map
+
+Label: wayfinder:map
+
+## Destination
+
+The `logsmith` v1 Dart package implemented per `docs/spec-v1.md` (compiled from `.scratch/logsmith/`): core model, three logger kinds, Handler/StreamPolicy pipeline, six emitters via `Emitter` facade, theme system with ~50 bundled themes and 25 border themes, file sinks + AsyncHandler, golden + parse-back tests.
+
+## Notes
+
+- Spec: `docs/spec-v1.md`. Research notes: `.scratch/logsmith/research/` (esp. `mace-emitter-syntax.md`).
+- Border-theme prototype to port: `example/prototype_border_themes.dart`.
+- `mace_dart` conformance oracle is dev-dep only and currently blocked upstream — use string/golden conformance instead; note in tickets.
+- Pure Dart / `dart:io`; deps already in pubspec: `yaml_writer`, `toml`.
+- Integration branch: `integration/logsmith-v1`. Local status updates close work; no PR required.
+
+## Decisions so far
+
+<!-- one line per closed ticket: gist + link -->
+
+## Out of scope
+
+- Flutter, network sinks, time-based rotation, isolate formatting (spec §8).
