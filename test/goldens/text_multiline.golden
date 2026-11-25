@@ -1,5 +1,6 @@
- SUCCESS  billing 2026-02-03T04:05:06.000Z charged
+ SUCCESS  in billing 2026-02-03T04:05:06.000Z charged
   │ receipt ready
+  │ with
   │ amount=19.99
   │ paid=true
   │ customer.id=42

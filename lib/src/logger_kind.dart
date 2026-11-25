@@ -14,3 +14,15 @@ enum LoggerKind {
   /// [multiline].
   boxed,
 }
+
+/// Shared [LoggerKind] constants.
+abstract final class LoggerKinds {
+  /// Every declared kind — the default `supportedKinds`/`kinds` set for
+  /// encoders and handlers. Kept in sync with [LoggerKind.values]; one
+  /// shared constant so encoder `supportedKinds` literals can't drift.
+  static const all = <LoggerKind>{
+    LoggerKind.singleLine,
+    LoggerKind.multiline,
+    LoggerKind.boxed,
+  };
+}

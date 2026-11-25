@@ -306,6 +306,19 @@ void main() {
       await async.close();
     });
 
+    test('close() drains the queue and flushes/closes inner sinks',
+        () async {
+      final file = FileSink(p('async.log'));
+      final async = AsyncHandler(
+        Handler(format: fmt, policy: StreamPolicy.always(file), sink: file),
+      );
+      async.handle(rec(Level.info, message: 'buffered'));
+      await async.close();
+      // The buffered FileSink must be flushed on shutdown, not lose the
+      // still-queued write (spec §5).
+      expect(File(p('async.log')).readAsStringSync(), 'INFO: buffered\n');
+    });
+
     test('inner sink errors surface through hooks, never throw', () async {
       final errors = <Object>[];
       final async = AsyncHandler(

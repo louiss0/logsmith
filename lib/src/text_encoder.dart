@@ -13,11 +13,7 @@ import 'value_tree.dart';
 class TextRecordEncoder {
   TextRecordEncoder({Theme? theme}) : theme = theme ?? Themes.catppuccinMocha;
   final Theme theme;
-  static const supportedKinds = {
-    LoggerKind.singleLine,
-    LoggerKind.multiline,
-    LoggerKind.boxed,
-  };
+  static const supportedKinds = LoggerKinds.all;
 
   String encode(Record record) {
     final theme = this.theme.forVariant(this.theme.variant);
@@ -56,11 +52,21 @@ class TextRecordEncoder {
       final normalized = valueToTree(v);
       final text = normalized is String ? normalized : jsonEncode(normalized);
       final override = theme.perKey[key];
+      // Uri-valued attrs are hyperlinks: the hyperlink slot styles the
+      // label and the URI is carried in an OSC-8 escape (stripped
+      // cleanly on terminals without OSC-8 support).
+      final uri = v is Uri ? v : null;
+      String decorate(String styled) => uri == null
+          ? styled
+          : '\x1b]8;;$uri\x1b\\${theme.hyperlink.apply(styled)}'
+                '\x1b]8;;\x1b\\';
       return override != null
-          ? lines(text, override)
+          ? decorate(lines(text, override))
           : lines(text, const Style())
                 .split('\n')
-                .map((line) => theme.attrValue.apply(typed.apply(line)))
+                .map(
+                  (line) => decorate(theme.attrValue.apply(typed.apply(line))),
+                )
                 .join('\n');
     }
 
@@ -74,6 +80,9 @@ class TextRecordEncoder {
       }
     }
 
+    if (record.attrs.isNotEmpty) {
+      parts.add(theme.connector.apply('with'));
+    }
     for (final e in record.attrs.entries) {
       append(e.key, e.value);
     }
@@ -127,7 +136,8 @@ String textHeading(Record record, Theme theme) {
     badge.border.apply(
       badge.style.apply('$padding$glyph${safe(badge.label!)}$padding'),
     ),
-    if (record.name != null) theme.loggerName.apply(safe(record.name!)),
+    if (record.name != null)
+      '${theme.connector.apply('in')} ${theme.loggerName.apply(safe(record.name!))}',
     theme.timestamp.apply(record.time.toIso8601String()),
   ].join(' ');
 }

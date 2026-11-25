@@ -123,6 +123,45 @@ void main() {
       expect(() => h.handle(rec(Level.info)), returnsNormally);
     });
 
+    test('zoneAttrs maps record.zone keys into attrs before formatting', () {
+      final out = FakeSink();
+      final h = Handler(
+        format: (r) => '${r.attrs['request_id']}|${r.message}',
+        sink: out,
+        zoneAttrs: {'request_id': #requestId},
+      );
+      runZoned(
+        () => h.handle(rec(Level.info, message: 'zoned')),
+        zoneValues: {#requestId: 'r-9'},
+      );
+      expect(out.output, 'r-9|zoned\n');
+    });
+
+    test(
+      'record attrs win over handler zoneAttrs; absent keys add nothing',
+      () {
+        final out = FakeSink();
+        final h = Handler(
+          format: (r) => '${r.attrs}',
+          sink: out,
+          zoneAttrs: {'k': #k, 'absent': #absent},
+        );
+        runZoned(
+          () => h.handle(
+            Record(
+              time: DateTime.utc(2026, 1, 1),
+              level: Level.info,
+              message: 'm',
+              attrs: {'k': 'record'},
+              kind: LoggerKind.singleLine,
+            ),
+          ),
+          zoneValues: {#k: 'zone'},
+        );
+        expect(out.output, '{k: record}\n');
+      },
+    );
+
     test('one record resolves to exactly one sink', () {
       final out = FakeSink();
       final err = FakeSink();

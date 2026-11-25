@@ -49,4 +49,30 @@ final class Record {
 
   /// The caller's `Zone.current` at record creation.
   final Zone zone;
+
+  /// Returns a record identical to this one except for the given fields.
+  /// Attrs are normalized like the constructor's.
+  Record copyWith({
+    DateTime? time,
+    Level? level,
+    String? message,
+    Map<String, Object?>? attrs,
+    String? name,
+    Object? error,
+    StackTrace? stackTrace,
+    LoggerKind? kind,
+    String? caller,
+    Zone? zone,
+  }) => Record(
+    time: time ?? this.time,
+    level: level ?? this.level,
+    message: message ?? this.message,
+    attrs: attrs ?? this.attrs,
+    name: name ?? this.name,
+    error: error ?? this.error,
+    stackTrace: stackTrace ?? this.stackTrace,
+    kind: kind ?? this.kind,
+    caller: caller ?? this.caller,
+    zone: zone ?? this.zone,
+  );
 }

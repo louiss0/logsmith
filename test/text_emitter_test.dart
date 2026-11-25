@@ -17,20 +17,24 @@ void main() {
   for (final kind in LoggerKind.values) {
     test('text stripped golden $kind', () {
       final result = stripAnsi(emitter.text(sample(kind)));
-      const heading = ' INFO  svc 2026-01-01T00:00:00.000Z';
+      const heading = ' INFO  in svc 2026-01-01T00:00:00.000Z';
       if (kind == LoggerKind.singleLine) {
-        expect(result, '$heading hello\\nworld nested.value=a\\nb');
+        expect(result, '$heading hello\\nworld with nested.value=a\\nb');
       } else if (kind == LoggerKind.multiline) {
-        expect(result, '$heading hello\n  │ world\n  │ nested.value=a\n  │ b');
+        expect(
+          result,
+          '$heading hello\n  │ world\n  │ with\n  │ nested.value=a\n  │ b',
+        );
       } else {
         expect(
           result,
           '╭─ $heading ─╮\n'
-          '│ hello${' ' * 33}│\n'
-          '│   │ world${' ' * 29}│\n'
-          '│   │ nested.value=a${' ' * 20}│\n'
-          '│   │ b${' ' * 33}│\n'
-          '╰${'─' * 39}╯',
+          '│ hello${' ' * 36}│\n'
+          '│   │ world${' ' * 32}│\n'
+          '│   │ with${' ' * 33}│\n'
+          '│   │ nested.value=a${' ' * 23}│\n'
+          '│   │ b${' ' * 36}│\n'
+          '╰${'─' * 42}╯',
         );
       }
     });
@@ -138,8 +142,8 @@ void main() {
           placement == HeadingPlacement.left
               ? 3
               : placement == HeadingPlacement.center
-              ? 14
-              : 26,
+              ? 13
+              : 23,
         );
         expect(text.split('\n').map((s) => s.length).toSet(), hasLength(1));
       }
@@ -169,9 +173,9 @@ void main() {
         );
         const custom = Theme(border: Style(fg: Color.ansi(1), bold: false));
         expect(emitter.text(record, theme: custom), startsWith('\x1b[31m╭─'));
-        final pair = Theme.pair(dark: custom, light: light);
+        final pair = ThemePair(dark: custom, light: light);
         expect(
-          emitter.text(record, theme: pair),
+          emitter.text(record, theme: pair.forVariant(ThemeVariant.dark)),
           emitter.text(record, theme: custom),
         );
       });
@@ -183,9 +187,37 @@ void main() {
     expect(defaultLogger.handlers.single.format(record), emitter.text(record));
   });
 
+  test('logfmt accepts a theme for the boxed frame', () {
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      const custom = Theme(border: Style(fg: Color.ansi(1), bold: false));
+      expect(
+        emitter.logfmt(sample(LoggerKind.boxed), theme: custom),
+        startsWith('\x1b[31m╭─'),
+      );
+    });
+  });
+
+  test('Uri-valued attrs emit OSC-8 hyperlinks via the hyperlink slot', () {
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      final record = Record(
+        time: DateTime.utc(2026),
+        level: Level.info,
+        message: 'm',
+        kind: LoggerKind.singleLine,
+        attrs: {'u': Uri.parse('https://a')},
+      );
+      final text = emitter.text(record);
+      // OSC-8 open carries the URI; the closing escape terminates it.
+      expect(text, contains('\x1b]8;;https://a\x1b\\'));
+      expect(text, contains('\x1b]8;;\x1b\\'));
+      // The hyperlink slot (underline) styles the label.
+      expect(text.split('\x1b]8;;https://a\x1b\\').last, startsWith('\x1b[4;'));
+    });
+  });
+
   test('boxed logfmt uses frame and preserves continuations', () {
     final result = stripAnsi(emitter.logfmt(sample(LoggerKind.boxed)));
-    expect(result, startsWith('╭─  INFO  svc 2026-01-01T00:00:00.000Z '));
+    expect(result, startsWith('╭─  INFO  in svc 2026-01-01T00:00:00.000Z '));
     expect(result, contains('│ world'));
     expect(result, contains('attrs.nested.value="a'));
     expect(result.split('\n').map((s) => s.length).toSet(), hasLength(1));

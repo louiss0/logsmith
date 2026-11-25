@@ -2,6 +2,7 @@ import 'border_theme.dart';
 import 'color.dart';
 import 'level.dart';
 import 'style.dart';
+import 'themes.dart';
 
 enum ThemeVariant { dark, light }
 
@@ -125,11 +126,9 @@ class Theme {
     // ignore: prefer_initializing_formals
   }) : _accents = accents;
 
-  /// Declare paired siblings. Select on the pair, not global mutable state.
-  /// Terminal background probing can pass its detected variant to forVariant.
-  const factory Theme.pair({required Theme dark, required Theme light}) =
-      ThemePair;
-
+  /// An explicit dark↔light pair is declared with [ThemePair]; selection
+  /// happens on the pair, not global mutable state — terminal background
+  /// probing can pass its detected variant to [ThemePair.forVariant].
   final String name;
   final ThemeVariant variant;
 
@@ -149,13 +148,42 @@ class Theme {
   final Map<String, LevelBadge> levelBadges;
   final Style levelGlyph, timestamp, loggerName, message, attrKey, attrValue;
   final Style separator, continuation, muted, emphasized, connector, brackets;
-  final Style caller, isolate, lineGutter, ellipsis, hyperlink, border;
+
+  /// Style slot for isolate name/id decoration.
+  ///
+  /// **Reserved for future use**: no [Record] field carries an isolate
+  /// identity in v1 — isolate-offloaded formatting is deferred work
+  /// (spec §8). Themes may style the slot now so records gain it later
+  /// without a theme-schema change.
+  final Style isolate;
+
+  final Style caller, lineGutter, ellipsis, hyperlink, border;
   final ValueStyles value;
   final Map<String, Style> perKey;
   final ErrorStyles error;
   final BorderTheme borderTheme;
 
-  Theme forVariant(ThemeVariant variant) => this;
+  /// Returns the theme to render with for [variant].
+  ///
+  /// A theme already on the requested variant returns itself. Otherwise
+  /// the declared [pair] name is resolved through the bundled catalog
+  /// (`Themes.siblingOf`); if the sibling exists and matches [variant]
+  /// it is returned. Themes without a resolvable sibling fall back to
+  /// the catppuccin default pair — the spec'd fallback pairing (spec §6).
+  ///
+  /// `theme.dart` imports `themes.dart` for this lookup while
+  /// `themes.dart` already imports `theme.dart` — a deliberate cycle:
+  /// the alternative (an injected lookup registry) adds global mutable
+  /// wiring for no behavioral gain, and Dart resolves the cycle lazily.
+  Theme forVariant(ThemeVariant variant) {
+    if (variant == this.variant) return this;
+    final sibling = Themes.siblingOf(this);
+    if (sibling != null && sibling.variant == variant) return sibling;
+    return variant == ThemeVariant.dark
+        ? Themes.catppuccinMocha
+        : Themes.catppuccinLatte;
+  }
+
   Color accentFor(Level level) => accents.forLevel(level);
   LevelBadge badgeFor(Level level) {
     final badge = levelBadges[level.name] ?? const LevelBadge();
@@ -175,12 +203,23 @@ class Theme {
   Style valueForKey(String key) => perKey[key] ?? attrValue;
 }
 
-/// An explicit immutable sibling declaration; both variants retain their own
-/// complete slots and accents rather than inheriting the other's colors.
-final class ThemePair extends Theme {
+/// An explicit immutable dark↔light pair: selects between two complete
+/// themes by variant. Deliberately **not** a [Theme] — a pair holds two
+/// themes by composition rather than inheriting an unrelated third
+/// configuration's slots and accents.
+///
+/// Obtain one via `ThemePair(dark: ..., light: ...)`,
+/// `Themes.pairFor`, or `Themes.defaultPair`.
+final class ThemePair {
   const ThemePair({required this.dark, required this.light});
-  final Theme dark, light;
-  @override
+
+  /// The theme rendered for [ThemeVariant.dark].
+  final Theme dark;
+
+  /// The theme rendered for [ThemeVariant.light].
+  final Theme light;
+
+  /// The [dark] or [light] theme for [variant].
   Theme forVariant(ThemeVariant variant) =>
       variant == ThemeVariant.dark ? dark : light;
 }

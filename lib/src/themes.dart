@@ -1454,17 +1454,17 @@ abstract final class Themes {
   /// Follows the theme's declared [Theme.pair]; unpaired or mismatched
   /// declarations fall back to the catppuccin default pair for the missing
   /// side.
-  static Theme pairFor(Theme theme) {
+  static ThemePair pairFor(Theme theme) {
     final sibling = siblingOf(theme);
     if (theme.variant == ThemeVariant.dark) {
-      return Theme.pair(
+      return ThemePair(
         dark: theme,
         light: (sibling != null && sibling.variant == ThemeVariant.light)
             ? sibling
             : catppuccinLatte,
       );
     }
-    return Theme.pair(
+    return ThemePair(
       dark: (sibling != null && sibling.variant == ThemeVariant.dark)
           ? sibling
           : catppuccinMocha,
@@ -1472,8 +1472,8 @@ abstract final class Themes {
     );
   }
 
-  /// The default theme: catppuccin mocha ↔ latte.
-  static final Theme defaultPair = Theme.pair(
+  /// The default theme pair: catppuccin mocha ↔ latte.
+  static final ThemePair defaultPair = ThemePair(
     dark: catppuccinMocha,
     light: catppuccinLatte,
   );
