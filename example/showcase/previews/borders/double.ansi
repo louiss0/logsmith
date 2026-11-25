@@ -1,0 +1,26 @@
+double / 3 paragraphs / heading: left
+
+[38;2;166;227;161m╔═[0m [1;38;2;166;227;161m SUCCESS [0m [2min[0m [1mshowcase[0m [2m2026-11-25T14:30:00.000Z[0m [38;2;166;227;161m═════════════════════╗[0m
+[38;2;166;227;161m║[0m A background worker picked up the next batch of pending              [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mrequests. The deployment completed successfully across all       [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mregions. A gradual rollout keeps the previous version available  [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mfor rollback.                                                    [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0m                                                                 [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mA background worker picked up the next batch of pending          [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mrequests. The cache is warm and response times are back within   [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mbudget. The audit stream recorded the change before              [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0macknowledging completion.                                        [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0m                                                                 [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mHealth checks confirmed that every replica is ready for traffic. [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mThe cache is warm and response times are back within budget. No  [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mcustomer requests were dropped while the connection pool         [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mrestarted.                                                       [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0m[2mwith[0m                                                             [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mversion[2m=[0m1.0.0                                                    [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mstatus[2m=[0m200                                                       [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mhealthy[2m=[0mtrue                                                     [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0melapsed[2m=[0m42000                                                    [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mregions[2m=[0m[eu-west[2m, [0mus-east]                                       [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mservice.name[2m=[0mapi                                                 [38;2;166;227;161m║[0m
+[38;2;166;227;161m║[0m [2m  │ [0mservice.replicas[2m=[0m3                                               [38;2;166;227;161m║[0m
+[38;2;166;227;161m╚══════════════════════════════════════════════════════════════════════╝[0m

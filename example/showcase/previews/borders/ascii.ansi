@@ -1,0 +1,30 @@
+ascii / 4 paragraphs / heading: left
+
+[1;38;2;166;227;161m+-[0m [1;38;2;166;227;161m SUCCESS [0m [2min[0m [1mshowcase[0m [2m2026-11-25T14:30:00.000Z[0m [1;38;2;166;227;161m---------------------+[0m
+[1;38;2;166;227;161m|[0m Metrics show a steady recovery after the new configuration was       [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mapplied. The audit stream recorded the change before             [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0macknowledging completion.                                        [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0m                                                                 [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mThe next scheduled checkpoint will verify the final record       [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mcount. An upstream timeout triggered a retry with exponential    [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mbackoff. The deployment completed successfully across all        [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mregions.                                                         [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0m                                                                 [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mThe audit stream recorded the change before acknowledging        [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mcompletion. A gradual rollout keeps the previous version         [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mavailable for rollback. Metrics show a steady recovery after the [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mnew configuration was applied. The next scheduled checkpoint     [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mwill verify the final record count.                              [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0m                                                                 [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mThe deployment completed successfully across all regions. A      [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mgradual rollout keeps the previous version available for         [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mrollback.                                                        [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0m[2mwith[0m                                                             [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mversion[2m=[0m1.0.0                                                    [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mstatus[2m=[0m200                                                       [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mhealthy[2m=[0mtrue                                                     [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0melapsed[2m=[0m42000                                                    [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mregions[2m=[0m[eu-west[2m, [0mus-east]                                       [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mservice.name[2m=[0mapi                                                 [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m|[0m [2m  │ [0mservice.replicas[2m=[0m3                                               [1;38;2;166;227;161m|[0m
+[1;38;2;166;227;161m+----------------------------------------------------------------------+[0m

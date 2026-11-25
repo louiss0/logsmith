@@ -1,0 +1,21 @@
+triple-dash / 2 paragraphs / heading: left
+
+[1;38;2;166;227;161m┌┄[0m [1;38;2;166;227;161m SUCCESS [0m [2min[0m [1mshowcase[0m [2m2026-11-25T14:30:00.000Z[0m [1;38;2;166;227;161m┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┐[0m
+[1;38;2;166;227;161m┆[0m A background worker picked up the next batch of pending              [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mrequests. No customer requests were dropped while the connection [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mpool restarted. The deployment completed successfully across all [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mregions. The service preserved the request context throughout    [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mthe operation.                                                   [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0m                                                                 [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mThe service preserved the request context throughout the         [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0moperation. The next scheduled checkpoint will verify the final   [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mrecord count.                                                    [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0m[2mwith[0m                                                             [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mversion[2m=[0m1.0.0                                                    [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mstatus[2m=[0m200                                                       [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mhealthy[2m=[0mtrue                                                     [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0melapsed[2m=[0m42000                                                    [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mregions[2m=[0m[eu-west[2m, [0mus-east]                                       [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mservice.name[2m=[0mapi                                                 [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m┆[0m [2m  │ [0mservice.replicas[2m=[0m3                                               [1;38;2;166;227;161m┆[0m
+[1;38;2;166;227;161m└┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┘[0m
