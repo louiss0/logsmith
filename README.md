@@ -10,9 +10,10 @@ logsmith is terminal-first but format-aware: one immutable `Record` model can re
 - Three logger kinds: single-line, multiline, and boxed terminal output
 - Six emitters: text, JSON, YAML, TOML, Mace, and logfmt
 - Level-based stdout/stderr routing with custom stream policies
-- Fifty bundled terminal themes with dark/light pairing and color-depth quantization
+- Fifty bundled terminal themes with dark/light pairing, OSC-11 adaptive selection, and color-depth quantization
 - `NO_COLOR`, force-color, terminal-capability, and machine-consumer detection
 - File and rotating-file sinks, plus bounded asynchronous delivery
+- Opt-in caller capture, isolate identity, and terminal-safe value truncation
 - Pure Dart runtime; no Flutter dependency
 
 ## Getting started
@@ -64,6 +65,48 @@ final prettyJsonHandler = Handler(
 ```
 
 The available methods are `text`, `json`, `yaml`, `toml`, `mace`, and `logfmt`. Structured formats preserve nested attrs. `text` and `logfmt` can render boxed records inside border frames.
+
+## Adaptive terminal themes
+
+`Handler.adaptiveText` probes the terminal background with OSC-11 and chooses the dark or light theme from a `ThemePair`:
+
+```dart
+final terminal = Handler.adaptiveText(
+  pair: Themes.defaultPair,
+);
+
+final log = Logger.singleLine(handlers: [terminal]);
+```
+
+The probe is skipped for non-terminal, color-disabled, and detected machine-consumer output. It listens on stdin for at most 50ms and may temporarily switch the terminal out of line/echo mode so the response can arrive without an Enter keypress. Initial records are buffered briefly, `COLORFGBG` is the fallback hint, and fatal records are never delayed. Because probing temporarily reads stdin, applications with their own interactive input loop may prefer explicit selection:
+
+```dart
+final theme = Themes.defaultPair.forVariant(ThemeVariant.dark);
+final terminal = Handler(format: (r) => const Emitter().text(r, theme: theme));
+```
+
+## Terminal-only truncation and isolate identity
+
+Long scalar attribute values can be truncated for human terminal output without changing structured formats:
+
+```dart
+final terminal = Handler(
+  format: (record) => emitter.text(record, maxValueLength: 120),
+);
+```
+
+The limit is measured in terminal cells, includes the ellipsis marker, and applies only to terminal text. JSON, YAML, TOML, Mace, and logfmt always retain complete values.
+
+Isolate identity is opt-in:
+
+```dart
+final log = Logger.singleLine(
+  handlers: [terminal],
+  captureIsolate: true,
+);
+```
+
+Terminal output renders a compact identity through the theme's `isolate` slot. Structured formats receive an `isolate` object containing a process-local numeric token, the VM service ID when available, and the debug name when present. Dart does not guarantee ordinal isolate IDs, so the numeric token is stable identity data rather than a monotonic sequence.
 
 ## Routing and files
 

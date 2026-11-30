@@ -3,6 +3,7 @@ import 'dart:async';
 import 'attr.dart';
 import 'handler.dart';
 import 'emitter.dart';
+import 'isolate_identity.dart';
 import 'stream_policy.dart';
 import 'level.dart';
 import 'logger_kind.dart';
@@ -17,12 +18,14 @@ final class Logger {
     String? name,
     List<Handler> handlers = const [],
     bool captureCaller = false,
+    bool captureIsolate = false,
     Map<String, Object?> zoneAttrs = const {},
   }) : this._(
          LoggerKind.singleLine,
          name,
          handlers,
          captureCaller,
+         captureIsolate,
          zoneAttrs,
          const {},
        );
@@ -32,12 +35,14 @@ final class Logger {
     String? name,
     List<Handler> handlers = const [],
     bool captureCaller = false,
+    bool captureIsolate = false,
     Map<String, Object?> zoneAttrs = const {},
   }) : this._(
          LoggerKind.multiline,
          name,
          handlers,
          captureCaller,
+         captureIsolate,
          zoneAttrs,
          const {},
        );
@@ -48,12 +53,14 @@ final class Logger {
     String? name,
     List<Handler> handlers = const [],
     bool captureCaller = false,
+    bool captureIsolate = false,
     Map<String, Object?> zoneAttrs = const {},
   }) : this._(
          LoggerKind.boxed,
          name,
          handlers,
          captureCaller,
+         captureIsolate,
          zoneAttrs,
          const {},
        );
@@ -63,6 +70,7 @@ final class Logger {
     this.name,
     List<Handler> handlers,
     this.captureCaller,
+    this.captureIsolate,
     Map<String, Object?> zoneAttrs,
     this._attrs,
   ) : _handlers = List.unmodifiable(handlers),
@@ -91,6 +99,10 @@ final class Logger {
   /// Opt-in; off by default.
   final bool captureCaller;
 
+  /// Whether producing isolate identity is captured into [Record.isolate].
+  /// Opt-in; off by default.
+  final bool captureIsolate;
+
   /// The handlers each record fans out to.
   List<Handler> get handlers => _handlers;
 
@@ -111,6 +123,7 @@ final class Logger {
     name,
     _handlers,
     captureCaller,
+    captureIsolate,
     _zoneAttrs,
     {..._attrs, ...normalizeAttrs(attrs)},
   );
@@ -137,6 +150,7 @@ final class Logger {
       stackTrace: stackTrace,
       kind: _kind,
       caller: captureCaller ? _captureCaller() : null,
+      isolate: captureIsolate ? IsolateIdentity.capture() : null,
       zone: zone,
     );
     for (final handler in _handlers) {

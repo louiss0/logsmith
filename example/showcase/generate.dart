@@ -7,8 +7,9 @@ import 'package:logsmith/logsmith.dart';
 import 'border_content.dart';
 import 'samples.dart';
 
-final generatedExampleRoot = File.fromUri(Platform.script).parent.uri
-    .resolve('showcase/generated/');
+final generatedExampleRoot = File.fromUri(
+  Platform.script,
+).parent.uri.resolve('showcase/generated/');
 
 String dartName(String name) => name
     .replaceAllMapped(RegExp('[A-Z]'), (match) => '_${match[0]!.toLowerCase()}')
@@ -285,8 +286,9 @@ Future<int> generateExamples(Directory root) async {
     final filename = '${dartName(name)}.dart';
     final directory = Directory.fromUri(root.uri.resolve('$section/'));
     await directory.create(recursive: true);
-    await File.fromUri(directory.uri.resolve(filename))
-        .writeAsString('${content.trim()}\n', encoding: utf8);
+    await File.fromUri(
+      directory.uri.resolve(filename),
+    ).writeAsString('${content.trim()}\n', encoding: utf8);
     entries['$section/$name'] = '$section/$filename';
     count++;
   }

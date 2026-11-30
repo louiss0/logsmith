@@ -147,14 +147,15 @@ class Theme {
   /// as a key in a Dart constant map. Supports custom level names too.
   final Map<String, LevelBadge> levelBadges;
   final Style levelGlyph, timestamp, loggerName, message, attrKey, attrValue;
+
+  /// Secondary metadata slots inherit unset properties from [muted] when
+  /// rendered; important content slots such as [message] and
+  /// [ErrorStyles.type] inherit from [emphasized]. Explicit slot values,
+  /// including false booleans, always win.
   final Style separator, continuation, muted, emphasized, connector, brackets;
 
-  /// Style slot for isolate name/id decoration.
-  ///
-  /// **Reserved for future use**: no [Record] field carries an isolate
-  /// identity in v1 — isolate-offloaded formatting is deferred work
-  /// (spec §8). Themes may style the slot now so records gain it later
-  /// without a theme-schema change.
+  /// Style slot for the compact isolate identity rendered when a logger
+  /// opts into isolate capture.
   final Style isolate;
 
   final Style caller, lineGutter, ellipsis, hyperlink, border;

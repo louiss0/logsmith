@@ -42,8 +42,8 @@ void main() {
 
   test('slot positions and per-key overrides', () {
     const theme = Theme(
-      timestamp: Style(italic: true),
-      message: Style(underline: true),
+      timestamp: Style(italic: true, dim: false),
+      message: Style(underline: true, bold: false),
       attrKey: Style(bold: true),
       separator: Style(dim: true),
       perKey: {'nested.value': Style(inverse: true)},
@@ -66,13 +66,13 @@ void main() {
         url: Style(fg: Color.ansi(4)),
         duration: Style(fg: Color.ansi(5)),
       ),
-      caller: Style(inverse: true),
+      caller: Style(inverse: true, dim: false),
       error: ErrorStyles(
         type: Style(bold: true),
         message: Style(italic: true),
         frameFunction: Style(underline: true),
         frameLocation: Style(dim: true),
-        note: Style(strikethrough: true),
+        note: Style(strikethrough: true, dim: false),
       ),
     );
     final record = Record(
@@ -111,6 +111,82 @@ void main() {
         expect(text, contains(token));
       }
     });
+  });
+
+  test('muted and emphasized slots act as fallbacks in rendered output', () {
+    const theme = Theme(
+      muted: Style(fg: Color.ansi(1)),
+      emphasized: Style(bold: true),
+      connector: Style(),
+      message: Style(),
+    );
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      final text = emitter.text(sample(LoggerKind.multiline), theme: theme);
+      expect(text, contains('[31mwith'));
+      expect(text, contains('[1mhello'));
+    });
+  });
+
+  test('isolate identity uses the isolate theme slot', () {
+    const theme = Theme(
+      muted: Style(),
+      isolate: Style(fg: Color.ansi(2)),
+    );
+    final record = Record(
+      time: DateTime.utc(2026),
+      level: Level.info,
+      message: 'hello',
+      isolate: const IsolateIdentity(id: 7, vmId: 'isolates/7', name: 'worker'),
+      kind: LoggerKind.singleLine,
+    );
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      final text = emitter.text(record, theme: theme);
+      expect(text, contains('[32mworker#7[0m'));
+    });
+  });
+
+  test('scalar attrs truncate by terminal cells with a styled ellipsis', () {
+    final record = Record(
+      time: DateTime.utc(2026),
+      level: Level.info,
+      message: 'hello',
+      attrs: {'long': 'abcdefghi', 'wide': '日本語abc'},
+      kind: LoggerKind.singleLine,
+    );
+    final text = emitter.text(record, maxValueLength: 5);
+    final plain = stripAnsi(text);
+    expect(plain, contains('long=abcd…'));
+    expect(plain, contains('wide=日本…'));
+    expect(plain, isNot(contains('abcdefghi')));
+    expect(plain, isNot(contains('wide=日本語abc')));
+  });
+
+  test('ellipsis marker uses the ellipsis theme slot', () {
+    const theme = Theme(
+      muted: Style(),
+      ellipsis: Style(fg: Color.ansi(1)),
+    );
+    final record = Record(
+      time: DateTime.utc(2026),
+      level: Level.info,
+      message: 'hello',
+      attrs: {'long': 'abcdefghi'},
+      kind: LoggerKind.singleLine,
+    );
+    ColorPolicy.run(const ColorPolicy(forceColor: true), () {
+      final text = emitter.text(record, theme: theme, maxValueLength: 5);
+      expect(text, contains('[31m…[0m'));
+    });
+  });
+
+  test('terminal truncation rejects nonpositive widths', () {
+    final record = Record(
+      time: DateTime.utc(2026),
+      level: Level.info,
+      message: 'hello',
+      kind: LoggerKind.singleLine,
+    );
+    expect(() => emitter.text(record, maxValueLength: 0), throwsArgumentError);
   });
 
   test(
@@ -170,10 +246,9 @@ void main() {
         ),
       );
       final body = text.split('\n')[1];
-      return RegExp('${RegExp.escape(message)}( +)\\|')
-          .firstMatch(body)!
-          .group(1)!
-          .length;
+      return RegExp(
+        '${RegExp.escape(message)}( +)\\|',
+      ).firstMatch(body)!.group(1)!.length;
     }
 
     // Both strings occupy four terminal cells: `\u4f60\u597d` is two

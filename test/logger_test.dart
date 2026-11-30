@@ -32,8 +32,10 @@ void main() {
       expect(Logger.boxed().kind, LoggerKind.boxed);
     });
 
-    test('captureCaller defaults to false', () {
-      expect(Logger.singleLine().captureCaller, isFalse);
+    test('captureCaller and captureIsolate default to false', () {
+      final logger = Logger.singleLine();
+      expect(logger.captureCaller, isFalse);
+      expect(logger.captureIsolate, isFalse);
     });
 
     test('name is stored', () {
@@ -141,8 +143,9 @@ void main() {
   group('withAttrs', () {
     test('persistent attrs merge into every record', () {
       final rec = recorder();
-      final log = Logger.singleLine(handlers: [rec.handler])
-          .withAttrs({'request_id': 'r1'});
+      final log = Logger.singleLine(
+        handlers: [rec.handler],
+      ).withAttrs({'request_id': 'r1'});
       log.info('a');
       log.info('b', attrs: {'extra': 1});
       expect(rec.records[0].attrs, {'request_id': 'r1'});
@@ -151,8 +154,9 @@ void main() {
 
     test('call-site attrs override persistent attrs', () {
       final rec = recorder();
-      final log = Logger.singleLine(handlers: [rec.handler])
-          .withAttrs({'k': 'base'});
+      final log = Logger.singleLine(
+        handlers: [rec.handler],
+      ).withAttrs({'k': 'base'});
       log.info('m', attrs: {'k': 'override'});
       expect(rec.records.single.attrs, {'k': 'override'});
     });
@@ -168,8 +172,9 @@ void main() {
     test('withAttrs snapshots nested collections', () {
       final rec = recorder();
       final nested = {'count': 1};
-      final log = Logger.singleLine(handlers: [rec.handler])
-          .withAttrs({'nested': nested});
+      final log = Logger.singleLine(
+        handlers: [rec.handler],
+      ).withAttrs({'nested': nested});
 
       nested['count'] = 2;
       log.info('m');
@@ -191,6 +196,38 @@ void main() {
       expect(log.name, 'n');
       log.info('m');
       expect(rec.records.single.attrs, {'a': 1, 'b': 2});
+    });
+  });
+
+  group('isolate capture', () {
+    test('isolate is null unless captureIsolate is enabled', () {
+      final rec = recorder();
+      Logger.singleLine(handlers: [rec.handler]).info('m');
+      expect(rec.records.single.isolate, isNull);
+    });
+
+    test('captureIsolate records structured current-isolate identity', () {
+      final rec = recorder();
+      final log = Logger.singleLine(
+        handlers: [rec.handler],
+        captureIsolate: true,
+      );
+      log.info('m');
+      final isolate = rec.records.single.isolate;
+      expect(isolate, isNotNull);
+      expect(isolate!.id, isA<int>());
+      expect(isolate.displayName, contains('#'));
+    });
+
+    test('withAttrs preserves captureIsolate', () {
+      final rec = recorder();
+      final log = Logger.singleLine(
+        handlers: [rec.handler],
+        captureIsolate: true,
+      ).withAttrs({'a': 1});
+      expect(log.captureIsolate, isTrue);
+      log.info('m');
+      expect(rec.records.single.isolate, isNotNull);
     });
   });
 

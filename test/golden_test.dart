@@ -81,8 +81,8 @@ void main() {
 
     test('${kind.name} theme slots stay on their tokens', () {
       const theme = Theme(
-        timestamp: Style(italic: true),
-        message: Style(underline: true),
+        timestamp: Style(italic: true, dim: false),
+        message: Style(underline: true, bold: false),
         attrKey: Style(bold: true),
         perKey: {'customer.note': Style(inverse: true)},
       );
@@ -122,8 +122,8 @@ void main() {
     });
   }
 
-  // This is a syntax regression fixture, NOT an independent parser oracle.
-  // mace_dart.transform remains blocked upstream (native library unavailable).
+  // This is a syntax regression fixture; native parse-back conformance lives
+  // in mace_conformance_test.dart.
   test('Mace hazardous values fixture', () {
     golden(
       'mace_hazards',

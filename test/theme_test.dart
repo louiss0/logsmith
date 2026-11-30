@@ -4,6 +4,14 @@ import 'package:logsmith/logsmith.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('style fallback inherits unset properties and preserves overrides', () {
+    const base = Style(fg: Color.ansi(1), bold: true, dim: true);
+    final inherited = const Style(fg: Color.ansi(2), dim: false).fallback(base);
+    expect(inherited.fg, const Color.ansi(2));
+    expect(inherited.bold, isTrue);
+    expect(inherited.dim, isFalse);
+  });
+
   test('style ANSI positions and stripped golden', () {
     const style = Style(
       fg: Color.rgb(255, 0, 0),
@@ -38,8 +46,9 @@ void main() {
     );
     expect(const Style(bold: true).apply('', policy: policy), '');
     expect(
-      const Style(bold: true)
-          .apply('\x1b[31mx\x1b[0m', policy: const ColorPolicy(noColor: true)),
+      const Style(
+        bold: true,
+      ).apply('\x1b[31mx\x1b[0m', policy: const ColorPolicy(noColor: true)),
       'x',
     );
   });

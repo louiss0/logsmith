@@ -16,6 +16,12 @@ Map<String, Object?> recordToValueTree(Record record) => {
   if (record.error != null) 'error': record.error.toString(),
   if (record.stackTrace != null) 'stackTrace': record.stackTrace.toString(),
   if (record.caller != null) 'caller': record.caller,
+  if (record.isolate case final isolate?)
+    'isolate': {
+      'id': isolate.id,
+      if (isolate.vmId != null) 'vmId': isolate.vmId,
+      if (isolate.name != null) 'name': isolate.name,
+    },
 };
 
 /// Recursively converts the model's normalized closed set to plain values.

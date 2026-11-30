@@ -25,12 +25,12 @@ abstract final class Level {
 
 Custom levels route and filter by int comparison. `success` shares info's severity (int 0) but keeps a distinct identity — it filters like info yet renders its own light-green badge/glyph.
 
-### 1.2 `Attr<T>` — attributes
+### 1.2 Attributes
 
-Typed key-value pairs over a **closed serializable set**:
+Attrs are string-keyed map entries over a **closed serializable set**:
 
-- `T` ∈ `String`, `num`, `bool`, `DateTime`, `Duration`, `Uri`, and `Iterable`/`Map` thereof
-- `Attr.any(obj, toJson:)` — typed escape hatch for arbitrary objects
+- values ∈ `String`, `num`, `bool`, `DateTime`, `Duration`, `Uri`, and `Iterable`/`Map` thereof
+- custom objects are serialized explicitly by the caller before being added as attrs
 - Map-valued attrs express nesting — **no group machinery** (`withGroup` does not exist); structured formats nest, text/logfmt dot-flatten
 
 ### 1.3 `Record`
@@ -46,13 +46,16 @@ class Record {
   final String? name;                   // logger name, e.g. 'my.service'
   final Object? error;
   final StackTrace? stackTrace;
-  final LoggerKind kind;                // singleLine | multiline
+  final LoggerKind kind;                // singleLine | multiline | boxed
   final String? caller;                 // populated only when capture is enabled
+  final IsolateIdentity? isolate;       // populated only when capture is enabled
   final Zone zone;                      // caller's Zone.current
 }
 ```
 
-Caller-frame capture is **opt-in** (lazy frame walk, off by default) — it feeds the theme's caller slot.
+Caller-frame capture is **opt-in** (lazy frame walk, off by default) — it feeds the theme's caller slot. Isolate identity capture is likewise opt-in and layered: a stable process-local numeric token is always present, the VM service ID is included when the runtime exposes it, and `debugName` is included when assigned. Dart does not expose guaranteed ordinal isolate IDs, so the numeric token is identity data rather than a monotonic sequence.
+
+`Record.copyWith` uses an internal sentinel for nullable metadata: omitting an argument preserves the field, while passing `null` explicitly clears it.
 
 ## 2. Logger
 
@@ -63,6 +66,7 @@ final log = Logger.multiline(
   name: 'billing',
   handlers: [...],
   captureCaller: false,
+  captureIsolate: false,
 );
 
 // call sites — sugar and structured unified
@@ -78,7 +82,7 @@ req.info('still structured');
 - **Kinds**: `Logger.singleLine` escapes embedded `\n` in message/values to the literal `\n` (one line per entry). `Logger.multiline` renders `  │ ` continuation indent on message **and** value lines. `Logger.boxed` wraps the entry in a full border frame — the top rule carries a heading: level badge + logger name + timestamp. Boxed is honored by the **text and logfmt** formatters; structured formats treat it like multiline (block scalars — machine output stays frame-free).
 - **Level methods**: `trace debug info success warning error fatal` + generic `log(level, msg, {attrs, error, stackTrace})`.
 - **Global surface**: top-level functions `info(...)`, `warning(...)`, … delegate to a swappable `defaultLogger` (`print()`-style convenience).
-- **Context**: no `context` parameter. Explicit scoping = `withAttrs`. Opt-in **zone reading**: a handler option maps chosen `Zone.current` keys into record attrs (precedent: `LogRecord.zone`, `package:io` zone-scoped ANSI). Isolates are not involved.
+- **Context**: no `context` parameter. Explicit scoping = `withAttrs`. Opt-in **zone reading**: a handler option maps chosen `Zone.current` keys into record attrs (precedent: `LogRecord.zone`, `package:io` zone-scoped ANSI). Isolate capture records identity metadata only; it is not context propagation.
 
 ## 3. Pipeline
 
@@ -103,6 +107,7 @@ One class, a method per format; options are method params forwarded to underlyin
 final emitter = Emitter();
 
 emitter.text(record, theme: Themes.catppuccinMocha);
+emitter.text(record, maxValueLength: 120);  // terminal-only scalar truncation
 emitter.json(record, indent: 2);        // indent: null → compact
 emitter.yaml(record);
 emitter.toml(record);
@@ -174,9 +179,11 @@ const class Style {
 const class Theme { /* ~20 Style slots below */ }
 ```
 
-**Slots**: per-level badge (style + label + padding + bg/border), level glyph/icon, timestamp, logger name, message, attr key, attr value, separators/punctuation, `  │ ` marker, `muted`, `emphasized`, connector labels (`at`/`in`/`with`), brackets/wrappers, caller, isolate name/id, line-number gutter, ellipsis, hyperlink; typed value split `value.number/string/bool/null/url/duration` + per-key overrides; error sub-slots (exc type, exc message, frame fn, frame location, note, gutter/border); **`border`** style + a **`BorderTheme`** (25 bundled sets — rounded, light-square, heavy, double, single/double mixes, outer-block, full-block, 3 shaded, 4 dashed, corners-only, brackets, parens, star, diamond, circle, asterisk, ascii, ascii-equals, hash): each declares its 8 glyphs, heading placement in the top rule (left/center/right), and a weight hint (`bold` recommended on thin sets, overridable by the border style). ASCII `+-|` is the limited-terminal fallback. Prototype: `example/prototype_border_themes.dart`.
+**Slots**: per-level badge (style + label + padding + bg/border), level glyph/icon, timestamp, logger name, message, attr key, attr value, separators/punctuation, `  │ ` marker, `muted`, `emphasized`, connector labels (`at`/`in`/`on`/`with`), brackets/wrappers, caller, isolate name/id, line-number gutter, ellipsis, hyperlink; typed value split `value.number/string/bool/null/url/duration` + per-key overrides; error sub-slots (exc type, exc message, frame fn, frame location, note, gutter/border); **`border`** style + a **`BorderTheme`** (25 bundled sets — rounded, light-square, heavy, double, single/double mixes, outer-block, full-block, 3 shaded, 4 dashed, corners-only, brackets, parens, star, diamond, circle, asterisk, ascii, ascii-equals, hash): each declares its 8 glyphs, heading placement in the top rule (left/center/right), and a weight hint (`bold` recommended on thin sets, overridable by the border style). ASCII `+-|` is the limited-terminal fallback. Prototype: `example/prototype_border_themes.dart`.
 
-**Variants**: themes ship **paired dark/light**; `Theme.pair` declares the sibling. OSC-11 background probe auto-switches; manual override + variant tag as fallback. Level colors (incl. the border frame's fg, which defaults to the record's level color — error red, success light green, theme-overridable) draw from the **active variant's accent palette** — light variants never copy dark-variant accents (yellow-on-white is illegible).
+**Slot inheritance**: secondary metadata slots inherit unset style properties from `muted`; important content slots such as `message` and `error.type` inherit from `emphasized`. Explicit slot values — including explicit false booleans — always win.
+
+**Variants**: themes ship **paired dark/light**; `Theme.pair` declares the sibling. `Handler.adaptiveText` performs the OSC-11 background probe automatically: it is skipped for non-terminal/color-disabled/machine-consumer output, buffers initial records for a bounded 50ms window, falls back to `COLORFGBG` and then the configured variant, and lets fatal records bypass adaptation. Manual override remains available through `ThemePair.forVariant` / `Theme.forVariant`. Level colors (incl. the border frame's fg, which defaults to the record's level color — error red, success light green, theme-overridable) draw from the **active variant's accent palette** — light variants never copy dark-variant accents (yellow-on-white is illegible).
 
 **Color policy**: Per-output-target detection combines Terminal capability with Output audience. `stdout`/`stderr` use their own terminal state; custom sinks are non-terminal unless they implement `TerminalCapabilities`. Machine-consumer markers (`AI_AGENT`, `AGENT`, and supported vendor variables) disable styling even when a harness allocates a pseudo-terminal. Precedence is programmatic force > `NO_COLOR`/`CLICOLOR=0` > environment force variables (`FORCE_COLOR`/`CLICOLOR_FORCE`) > automatic detection. Disabled color removes SGR styling only, preserving hyperlinks; the explicit `AnsiSink` wrapper remains the all-ANSI/OSC stripping boundary (ADR 0001). Zone-scoped override for tests. **Adaptive**: variant pairing adapts to background, and emitted colors quantize down to the terminal's actual color profile (truecolor → 256 → 16) — no theme emits codes the terminal can't render.
 

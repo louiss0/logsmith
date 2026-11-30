@@ -36,8 +36,9 @@ void main() {
 
   for (final name in ['singleLine', 'multiline', 'boxed', 'hazards']) {
     test('native Mace validates $name golden', () async {
-      final source = await File('test/goldens/mace_$name.golden')
-          .readAsString();
+      final source = await File(
+        'test/goldens/mace_$name.golden',
+      ).readAsString();
       final value = await mace.transform(source);
       expect(value, contains('message'));
     });

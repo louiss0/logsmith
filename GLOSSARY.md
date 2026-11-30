@@ -8,7 +8,7 @@ A Dart structured-logging library inspired by Go's `log/slog` and `charmbracelet
 A single log event: level, message, timestamp, and a set of typed attributes. Created by a logger, consumed by handlers.
 
 **Attr**:
-A typed key-value pair attached to a Record.
+A string-keyed, closed-set value attached to a Record through the attrs map. Not a public wrapper type.
 _Avoid_: field, tag, property
 
 **Logger**:
@@ -60,3 +60,9 @@ A StringSink that receives the Record after each Handler write, allowing level-a
 
 **AsyncHandler**:
 A bounded, drop-oldest queue around a Handler that drains off the call path without spawning an isolate. Flush waits for queued writes; fatal Records trigger a drain.
+
+**IsolateIdentity**:
+Structured metadata identifying the isolate that produced a Record when capture is opted in. Contains a stable process-local numeric token, a VM service ID when available, and a non-unique debug name when present.
+
+**Adaptive text handler**:
+A terminal text Handler that probes terminal background color through OSC-11, briefly buffers initial records, and selects the dark or light Theme from a ThemePair.

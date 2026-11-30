@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:logsmith/logsmith.dart';
+import 'package:logsmith/src/attr.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -54,23 +55,7 @@ void main() {
     });
   });
 
-  group('Attr', () {
-    test('holds a typed key-value pair', () {
-      const a = Attr<int>('count', 3);
-      expect(a.key, 'count');
-      expect(a.value, 3);
-    });
-
-    test('Attr.any applies toJson', () {
-      final a = Attr<Object>.any(
-        'user',
-        _User('ada'),
-        toJson: (o) => (o! as _User).name,
-      );
-      expect(a.key, 'user');
-      expect(a.value, 'ada');
-    });
-
+  group('attr normalization', () {
     test('normalizes closed-set scalars to themselves', () {
       final dt = DateTime.utc(2024, 1, 2);
       final uri = Uri.parse('https://x.dev');
@@ -162,6 +147,11 @@ void main() {
         stackTrace: st,
         kind: LoggerKind.multiline,
         caller: 'main.dart:10',
+        isolate: const IsolateIdentity(
+          id: 7,
+          vmId: 'isolates/7',
+          name: 'worker',
+        ),
       );
       expect(r.attrs, {
         'amount': 19.99,
@@ -173,6 +163,41 @@ void main() {
       expect(r.stackTrace, same(st));
       expect(r.kind, LoggerKind.multiline);
       expect(r.caller, 'main.dart:10');
+      expect(r.isolate?.displayName, 'worker#7');
+    });
+
+    test('copyWith can explicitly clear nullable fields', () {
+      final st = StackTrace.current;
+      final r = Record(
+        time: DateTime.utc(2024),
+        level: Level.error,
+        message: 'boom',
+        name: 'svc',
+        error: 'oops',
+        stackTrace: st,
+        caller: 'main.dart:10',
+        isolate: const IsolateIdentity(
+          id: 7,
+          vmId: 'isolates/7',
+          name: 'worker',
+        ),
+        kind: LoggerKind.singleLine,
+      );
+
+      final cleared = r.copyWith(
+        name: null,
+        error: null,
+        stackTrace: null,
+        caller: null,
+        isolate: null,
+      );
+
+      expect(cleared.name, isNull);
+      expect(cleared.error, isNull);
+      expect(cleared.stackTrace, isNull);
+      expect(cleared.caller, isNull);
+      expect(cleared.isolate, isNull);
+      expect(cleared.message, r.message);
     });
 
     test('captures an explicit zone', () {
@@ -200,9 +225,4 @@ void main() {
       );
     });
   });
-}
-
-class _User {
-  _User(this.name);
-  final String name;
 }

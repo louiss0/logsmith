@@ -20,8 +20,15 @@ class Emitter {
   const Emitter();
 
   /// Themed terminal output for every logger kind.
-  String text(Record record, {Theme? theme}) =>
-      TextRecordEncoder(theme: theme ?? Themes.catppuccinMocha).encode(record);
+  ///
+  /// When [maxValueLength] is set, scalar attribute values are truncated to
+  /// that many terminal cells, including the ellipsis marker. The limit is
+  /// terminal-only; structured formats always retain complete values.
+  String text(Record record, {Theme? theme, int? maxValueLength}) =>
+      TextRecordEncoder(
+        theme: theme ?? Themes.catppuccinMocha,
+        maxValueLength: maxValueLength,
+      ).encode(record);
 
   /// JSON is frame-free for all kinds; null [indent] means compact output.
   String json(Record record, {int? indent}) =>
@@ -65,8 +72,9 @@ class JsonRecordEncoder {
     if (width != null && width < 0) {
       throw ArgumentError.value(width, 'indent', 'must be nonnegative');
     }
-    return JsonEncoder.withIndent(width == null ? null : ' ' * width)
-        .convert(recordToValueTree(record));
+    return JsonEncoder.withIndent(
+      width == null ? null : ' ' * width,
+    ).convert(recordToValueTree(record));
   }
 }
 

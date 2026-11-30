@@ -49,6 +49,21 @@ final class Style {
     strikethrough: strikethrough ?? this.strikethrough,
   );
 
+  /// Returns this style with unset properties inherited from [base].
+  /// Explicit false values still win over true values in [base].
+  Style fallback(Style base) => Style(
+    fg: fg ?? base.fg,
+    bg: bg ?? base.bg,
+    bold: bold ?? base.bold,
+    dim: dim ?? base.dim,
+    italic: italic ?? base.italic,
+    underline: underline ?? base.underline,
+    blink: blink ?? base.blink,
+    inverse: inverse ?? base.inverse,
+    hidden: hidden ?? base.hidden,
+    strikethrough: strikethrough ?? base.strikethrough,
+  );
+
   /// Apply this style at the current target depth. Reopens after nested resets.
   String apply(String text, {ColorPolicy? policy}) {
     final target = policy ?? ColorPolicy.current;

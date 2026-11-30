@@ -132,10 +132,73 @@ int _terminalWidth(String text) {
   return width;
 }
 
+/// Truncates text to at most [maxWidth] terminal cells, reserving one cell
+/// for the caller-rendered ellipsis marker. The returned text excludes the
+/// marker so it can retain semantic value styling while the marker uses the
+/// theme's ellipsis slot.
+({String text, bool truncated}) _truncateTerminalWidth(
+  String text,
+  int maxWidth,
+) {
+  if (_terminalWidth(text) <= maxWidth) {
+    return (text: text, truncated: false);
+  }
+  final budget = maxWidth - 1;
+  final out = StringBuffer();
+  var width = 0;
+  var regionalHalfPending = false;
+  var skipJoinedGlyph = false;
+  for (final rune in stripAnsi(text).runes) {
+    var cellWidth = 0;
+    if (rune == 0x200D) {
+      skipJoinedGlyph = true;
+    } else if (rune < 0x20 ||
+        (rune >= 0x7F && rune < 0xA0) ||
+        rune == 0x200B ||
+        rune == 0xFEFF ||
+        (rune >= 0xE0020 && rune <= 0xE007F) ||
+        (rune >= 0x1F3FB && rune <= 0x1F3FF) ||
+        (rune >= 0x0300 &&
+            _combiningMark.hasMatch(String.fromCharCode(rune)))) {
+      cellWidth = 0;
+    } else if (skipJoinedGlyph) {
+      skipJoinedGlyph = false;
+      cellWidth = 0;
+    } else if (rune >= 0x1F1E6 && rune <= 0x1F1FF) {
+      if (regionalHalfPending) {
+        regionalHalfPending = false;
+        cellWidth = 0;
+      } else {
+        regionalHalfPending = true;
+        cellWidth = 2;
+      }
+    } else {
+      regionalHalfPending = false;
+      cellWidth = _inWideRange(rune) ? 2 : 1;
+    }
+    if (width + cellWidth > budget) break;
+    width += cellWidth;
+    out.writeCharCode(rune);
+  }
+  return (text: out.toString(), truncated: true);
+}
+
 /// The terminal renderer. Scalar conversion is shared with structured emitters.
 class TextRecordEncoder {
-  TextRecordEncoder({Theme? theme}) : theme = theme ?? Themes.catppuccinMocha;
+  TextRecordEncoder({Theme? theme, this.maxValueLength})
+    : theme = theme ?? Themes.catppuccinMocha {
+    final limit = maxValueLength;
+    if (limit != null && limit < 1) {
+      throw ArgumentError.value(limit, 'maxValueLength', 'must be positive');
+    }
+  }
+
   final Theme theme;
+
+  /// Maximum scalar attribute width in terminal cells, including the ellipsis
+  /// marker. Null disables truncation. Machine-readable formats never
+  /// truncate values.
+  final int? maxValueLength;
   static const supportedKinds = LoggerKinds.all;
 
   String encode(Record record) {
@@ -145,24 +208,32 @@ class TextRecordEncoder {
         .replaceAll('\r', r'\r')
         .split('\n')
         .map(style.apply)
-        .join(single ? r'\n' : '\n${theme.continuation.apply('  │ ')}');
-    final parts = <String>[lines(record.message, theme.message)];
-    final equals = theme.separator.apply('=');
+        .join(
+          single
+              ? r'\n'
+              : '\n${theme.continuation.fallback(theme.muted).apply('  │ ')}',
+        );
+    final parts = <String>[
+      lines(record.message, theme.message.fallback(theme.emphasized)),
+    ];
+    final equals = theme.separator.fallback(theme.muted).apply('=');
     String value(Object? v, String key) {
       if (v is Map && v.isNotEmpty) {
-        return theme.brackets.apply('{') +
+        return theme.brackets.fallback(theme.muted).apply('{') +
             v.entries
                 .map(
                   (e) =>
                       '${theme.attrKey.apply(e.key.toString())}$equals${value(e.value, key)}',
                 )
-                .join(theme.separator.apply(', ')) +
-            theme.brackets.apply('}');
+                .join(theme.separator.fallback(theme.muted).apply(', ')) +
+            theme.brackets.fallback(theme.muted).apply('}');
       }
       if (v is Iterable) {
-        return theme.brackets.apply('[') +
-            v.map((e) => value(e, key)).join(theme.separator.apply(', ')) +
-            theme.brackets.apply(']');
+        return theme.brackets.fallback(theme.muted).apply('[') +
+            v
+                .map((e) => value(e, key))
+                .join(theme.separator.fallback(theme.muted).apply(', ')) +
+            theme.brackets.fallback(theme.muted).apply(']');
       }
       final typed = switch (v) {
         null => theme.value.nullValue,
@@ -173,7 +244,14 @@ class TextRecordEncoder {
         _ => theme.value.string,
       };
       final normalized = valueToTree(v);
-      final text = normalized is String ? normalized : jsonEncode(normalized);
+      final rawText = normalized is String
+          ? normalized
+          : jsonEncode(normalized);
+      final limit = maxValueLength;
+      final clipped = limit == null
+          ? (text: rawText, truncated: false)
+          : _truncateTerminalWidth(rawText, limit);
+      final text = clipped.text;
       final override = theme.perKey[key];
       // Uri-valued attrs are hyperlinks: the hyperlink slot styles the
       // label and the URI is carried in an OSC-8 escape (stripped
@@ -183,14 +261,20 @@ class TextRecordEncoder {
           ? styled
           : '\x1b]8;;$uri\x1b\\${theme.hyperlink.apply(styled)}'
                 '\x1b]8;;\x1b\\';
-      return override != null
-          ? decorate(lines(text, override))
-          : lines(text, const Style())
-                .split('\n')
-                .map(
-                  (line) => decorate(theme.attrValue.apply(typed.apply(line))),
-                )
-                .join('\n');
+      String finish(String styled) => clipped.truncated
+          ? styled + theme.ellipsis.fallback(theme.muted).apply('…')
+          : styled;
+      return finish(
+        override != null
+            ? decorate(lines(text, override))
+            : lines(text, const Style())
+                  .split('\n')
+                  .map(
+                    (line) =>
+                        decorate(theme.attrValue.apply(typed.apply(line))),
+                  )
+                  .join('\n'),
+      );
     }
 
     void append(String key, Object? v) {
@@ -204,14 +288,20 @@ class TextRecordEncoder {
     }
 
     if (record.attrs.isNotEmpty) {
-      parts.add(theme.connector.apply('with'));
+      parts.add(theme.connector.fallback(theme.muted).apply('with'));
     }
     for (final e in record.attrs.entries) {
       append(e.key, e.value);
     }
+    if (record.isolate case final isolate?) {
+      parts.add(
+        '${theme.connector.fallback(theme.muted).apply('on')} '
+        '${theme.isolate.fallback(theme.muted).apply(isolate.displayName)}',
+      );
+    }
     if (record.error case final error?) {
       parts.add(
-        '${theme.error.type.apply(error.runtimeType.toString())}'
+        '${theme.error.type.fallback(theme.emphasized).apply(error.runtimeType.toString())}'
         '${theme.error.border.apply(': ')}${lines(error.toString(), theme.error.message)}',
       );
     }
@@ -220,12 +310,12 @@ class TextRecordEncoder {
       for (final line in stack.toString().trimRight().split('\n')) {
         final match = frame.firstMatch(line);
         if (match == null) {
-          parts.add(lines(line, theme.error.note));
+          parts.add(lines(line, theme.error.note.fallback(theme.muted)));
         } else {
           parts.add(
-            '${theme.error.gutter.apply(theme.lineGutter.apply(match[1]!))} '
+            '${theme.error.gutter.fallback(theme.muted).apply(theme.lineGutter.fallback(theme.muted).apply(match[1]!))} '
             '${theme.error.frameFunction.apply(match[2]!)} '
-            '${theme.connector.apply('at')} '
+            '${theme.connector.fallback(theme.muted).apply('at')} '
             '${theme.error.frameLocation.apply(match[3]!)}',
           );
         }
@@ -233,11 +323,13 @@ class TextRecordEncoder {
     }
     if (record.caller case final caller?) {
       parts.add(
-        '${theme.connector.apply('at')} ${lines(caller, theme.caller)}',
+        '${theme.connector.fallback(theme.muted).apply('at')} ${lines(caller, theme.caller.fallback(theme.muted))}',
       );
     }
     final body = parts.join(
-      single ? ' ' : '\n${theme.continuation.apply('  │ ')}',
+      single
+          ? ' '
+          : '\n${theme.continuation.fallback(theme.muted).apply('  │ ')}',
     );
     if (record.kind == LoggerKind.boxed) {
       return renderFrame(record, body, theme: theme);
@@ -260,8 +352,8 @@ String textHeading(Record record, Theme theme) {
       badge.style.apply('$padding$glyph${safe(badge.label!)}$padding'),
     ),
     if (record.name != null)
-      '${theme.connector.apply('in')} ${theme.loggerName.apply(safe(record.name!))}',
-    theme.timestamp.apply(record.time.toIso8601String()),
+      '${theme.connector.fallback(theme.muted).apply('in')} ${theme.loggerName.apply(safe(record.name!))}',
+    theme.timestamp.fallback(theme.muted).apply(record.time.toIso8601String()),
   ].join(' ');
 }
 

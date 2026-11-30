@@ -53,8 +53,9 @@ final class FileSink implements RecordAwareSink {
     this.onSinkError,
   }) {
     try {
-      _sink = File(path)
-          .openWrite(mode: append ? FileMode.append : FileMode.write);
+      _sink = File(
+        path,
+      ).openWrite(mode: append ? FileMode.append : FileMode.write);
     } catch (e, st) {
       reportSinkError(onSinkError, e, st);
       _sink = null;
