@@ -30,9 +30,27 @@ class MaceRecordEncoder {
 
   /// Globally reserved words that can never be field names (Mace spec §3.1).
   static const _reserved = {
-    'from', 'import', 'bind', 'alias', 'schema', 'gen_doc', 'schema_doc',
-    'array', 'record', 'fusion', 'variant', 'choice', 'match', 'string',
-    'int', 'float', 'hex_int', 'hex_float', 'boolean', 'true', 'false',
+    'from',
+    'import',
+    'bind',
+    'alias',
+    'schema',
+    'gen_doc',
+    'schema_doc',
+    'array',
+    'record',
+    'fusion',
+    'variant',
+    'choice',
+    'match',
+    'string',
+    'int',
+    'float',
+    'hex_int',
+    'hex_float',
+    'boolean',
+    'true',
+    'false',
     'null',
   };
 
@@ -40,10 +58,7 @@ class MaceRecordEncoder {
     r'^\p{L}[\p{L}\p{N}\p{M}_]*(-[\p{L}\p{N}\p{M}_]+)*$',
     unicode: true,
   );
-  static final _identifierPart = RegExp(
-    r'[\p{L}\p{N}\p{M}_]',
-    unicode: true,
-  );
+  static final _identifierPart = RegExp(r'[\p{L}\p{N}\p{M}_]', unicode: true);
 
   String encode(Record record) {
     final pretty = record.kind != LoggerKind.singleLine;

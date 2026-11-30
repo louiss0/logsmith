@@ -41,12 +41,12 @@ class FakeSink implements StringSink {
 }
 
 Record rec(Level level, {String message = 'msg'}) => Record(
-      time: DateTime.utc(2026, 1, 1),
-      level: level,
-      message: message,
-      kind: LoggerKind.singleLine,
-      zone: Zone.current,
-    );
+  time: DateTime.utc(2026, 1, 1),
+  level: level,
+  message: message,
+  kind: LoggerKind.singleLine,
+  zone: Zone.current,
+);
 
 String fmt(Record r) => '${r.level.name}: ${r.message}';
 
@@ -74,8 +74,10 @@ void main() {
       h.handle(rec(Level.warning, message: 'careful'));
       await sink.close();
 
-      expect(await File(p('app.log')).readAsString(),
-          'INFO: hello\nWARN: careful\n');
+      expect(
+        await File(p('app.log')).readAsString(),
+        'INFO: hello\nWARN: careful\n',
+      );
     });
 
     test('append: true appends to an existing file', () async {
@@ -84,8 +86,10 @@ void main() {
       handlerTo(sink).handle(rec(Level.info, message: 'more'));
       await sink.close();
 
-      expect(await File(p('app.log')).readAsString(),
-          'pre-existing\nINFO: more\n');
+      expect(
+        await File(p('app.log')).readAsString(),
+        'pre-existing\nINFO: more\n',
+      );
     });
 
     test('append: false truncates the file', () async {
@@ -119,15 +123,16 @@ void main() {
       await pumpEventQueue();
       await sink.flush();
 
-      expect(await File(p('app.log')).readAsString(),
-          contains('TRACE: low'));
+      expect(await File(p('app.log')).readAsString(), contains('TRACE: low'));
       await sink.close();
     });
 
     test('errors never throw; onSinkError observes failures', () async {
       final errors = <Object>[];
       final sink = FileSink(
-        p('no${Platform.pathSeparator}such${Platform.pathSeparator}dir${Platform.pathSeparator}x.log'),
+        p(
+          'no${Platform.pathSeparator}such${Platform.pathSeparator}dir${Platform.pathSeparator}x.log',
+        ),
         onSinkError: (e, st) => errors.add(e),
       );
       handlerTo(sink).handle(rec(Level.info, message: 'lost'));
@@ -137,11 +142,26 @@ void main() {
     });
   });
 
+  test('closeSink unwraps AnsiSink and closes the wrapped file sink', () async {
+    final file = FileSink(p('wrapped.log'));
+    final ansi = AnsiSink(file, policy: const ColorPolicy(forceColor: false));
+    final h = handlerTo(ansi);
+
+    h.handle(rec(Level.info, message: 'before close'));
+    await closeSink(ansi);
+    h.handle(rec(Level.info, message: 'after close'));
+    await file
+        .close(); // Usually a no-op; guarantees cleanup if closeSink fails.
+
+    final content = await File(p('wrapped.log')).readAsString();
+    expect(content, contains('before close'));
+    expect(content, isNot(contains('after close')));
+  });
+
   group('RotatingFileSink', () {
     Handler wire(RotatingFileSink sink) => handlerTo(sink);
 
-    test('writes to the active file without rotation under the cap',
-        () async {
+    test('writes to the active file without rotation under the cap', () async {
       final sink = RotatingFileSink(p('app.log'), maxBytes: 1024);
       wire(sink).handle(rec(Level.info, message: 'one'));
       sink.close();
@@ -150,21 +170,21 @@ void main() {
       expect(File(p('app.1.log')).existsSync(), isFalse);
     });
 
-    test('rotates app.log to app.1.log when a write exceeds maxBytes',
-        () async {
-      final sink = RotatingFileSink(p('app.log'), maxBytes: 20);
-      final h = wire(sink);
-      h.handle(rec(Level.info, message: 'first')); // 12 bytes
-      h.handle(rec(Level.info, message: 'second')); // would exceed → rotate
-      sink.close();
+    test(
+      'rotates app.log to app.1.log when a write exceeds maxBytes',
+      () async {
+        final sink = RotatingFileSink(p('app.log'), maxBytes: 20);
+        final h = wire(sink);
+        h.handle(rec(Level.info, message: 'first')); // 12 bytes
+        h.handle(rec(Level.info, message: 'second')); // would exceed → rotate
+        sink.close();
 
-      expect(File(p('app.log')).existsSync(), isTrue);
-      expect(File(p('app.1.log')).existsSync(), isTrue);
-      expect(await File(p('app.1.log')).readAsString(),
-          contains('first'));
-      expect(await File(p('app.log')).readAsString(),
-          contains('second'));
-    });
+        expect(File(p('app.log')).existsSync(), isTrue);
+        expect(File(p('app.1.log')).existsSync(), isTrue);
+        expect(await File(p('app.1.log')).readAsString(), contains('first'));
+        expect(await File(p('app.log')).readAsString(), contains('second'));
+      },
+    );
 
     test('shifts backups: newest rotation becomes app.1.log', () async {
       final sink = RotatingFileSink(p('app.log'), maxBytes: 12);
@@ -180,8 +200,7 @@ void main() {
     });
 
     test('retains at most maxFiles backups', () async {
-      final sink =
-          RotatingFileSink(p('app.log'), maxBytes: 12, maxFiles: 2);
+      final sink = RotatingFileSink(p('app.log'), maxBytes: 12, maxFiles: 2);
       final h = wire(sink);
       for (var i = 0; i < 6; i++) {
         h.handle(rec(Level.info, message: 'line$i'));
@@ -193,7 +212,8 @@ void main() {
       expect(File(p('app.2.log')).existsSync(), isTrue);
       expect(File(p('app.3.log')).existsSync(), isFalse);
       // Oldest rotated-out lines are gone.
-      final surviving = await File(p('app.1.log')).readAsString() +
+      final surviving =
+          await File(p('app.1.log')).readAsString() +
           await File(p('app.2.log')).readAsString();
       expect(surviving, isNot(contains('line0')));
     });
@@ -209,45 +229,53 @@ void main() {
     });
 
     test('rejects non-positive maxBytes / maxFiles', () {
-      expect(() => RotatingFileSink(p('x.log'), maxBytes: 0),
-          throwsArgumentError);
-      expect(() => RotatingFileSink(p('x.log'), maxBytes: 1, maxFiles: 0),
-          throwsArgumentError);
+      expect(
+        () => RotatingFileSink(p('x.log'), maxBytes: 0),
+        throwsArgumentError,
+      );
+      expect(
+        () => RotatingFileSink(p('x.log'), maxBytes: 1, maxFiles: 0),
+        throwsArgumentError,
+      );
     });
   });
 
   group('AsyncHandler', () {
-    test('delivers queued records to the inner handler off the call path',
-        () async {
-      final out = FakeSink();
-      final async = AsyncHandler(handlerTo(out));
-      async.handle(rec(Level.info, message: 'a'));
-      expect(out.output, isEmpty); // not yet drained
-      await async.flush();
-      expect(out.lines, ['INFO: a']);
-      await async.close();
-    });
+    test(
+      'delivers queued records to the inner handler off the call path',
+      () async {
+        final out = FakeSink();
+        final async = AsyncHandler(handlerTo(out));
+        async.handle(rec(Level.info, message: 'a'));
+        expect(out.output, isEmpty); // not yet drained
+        await async.flush();
+        expect(out.lines, ['INFO: a']);
+        await async.close();
+      },
+    );
 
-    test('drops the oldest record when the queue is full and reports it',
-        () async {
-      final out = FakeSink();
-      final errors = <Object>[];
-      final async = AsyncHandler(
-        handlerTo(out),
-        capacity: 2,
-        onSinkError: (e, st) => errors.add(e),
-      );
-      // Enqueue 4 without yielding — the two oldest are dropped.
-      for (var i = 0; i < 4; i++) {
-        async.handle(rec(Level.info, message: 'm$i'));
-      }
-      await async.flush();
+    test(
+      'drops the oldest record when the queue is full and reports it',
+      () async {
+        final out = FakeSink();
+        final errors = <Object>[];
+        final async = AsyncHandler(
+          handlerTo(out),
+          capacity: 2,
+          onSinkError: (e, st) => errors.add(e),
+        );
+        // Enqueue 4 without yielding — the two oldest are dropped.
+        for (var i = 0; i < 4; i++) {
+          async.handle(rec(Level.info, message: 'm$i'));
+        }
+        await async.flush();
 
-      expect(out.lines, ['INFO: m2', 'INFO: m3']);
-      expect(errors, hasLength(2));
-      expect(errors.every((e) => e is StateError), isTrue);
-      await async.close();
-    });
+        expect(out.lines, ['INFO: m2', 'INFO: m3']);
+        expect(errors, hasLength(2));
+        expect(errors.every((e) => e is StateError), isTrue);
+        await async.close();
+      },
+    );
 
     test('a fatal record drains the queue synchronously', () {
       final out = FakeSink();
@@ -258,26 +286,30 @@ void main() {
       expect(out.lines, ['INFO: queued', 'FATAL: dying']);
     });
 
-    test('close() drains remaining records and rejects later enqueues',
-        () async {
-      final out = FakeSink();
-      final errors = <Object>[];
-      final async = AsyncHandler(
-        handlerTo(out),
-        onSinkError: (e, st) => errors.add(e),
-      );
-      async.handle(rec(Level.info, message: 'last'));
-      await async.close();
-      expect(out.lines, ['INFO: last']);
+    test(
+      'close() drains remaining records and rejects later enqueues',
+      () async {
+        final out = FakeSink();
+        final errors = <Object>[];
+        final async = AsyncHandler(
+          handlerTo(out),
+          onSinkError: (e, st) => errors.add(e),
+        );
+        async.handle(rec(Level.info, message: 'last'));
+        await async.close();
+        expect(out.lines, ['INFO: last']);
 
-      async.handle(rec(Level.info, message: 'after-close'));
-      expect(out.lines, ['INFO: last']);
-      expect(errors, isNotEmpty);
-    });
+        async.handle(rec(Level.info, message: 'after-close'));
+        expect(out.lines, ['INFO: last']);
+        expect(errors, isNotEmpty);
+      },
+    );
 
     test('rejects a non-positive capacity', () {
-      expect(() => AsyncHandler(handlerTo(FakeSink()), capacity: 0),
-          throwsArgumentError);
+      expect(
+        () => AsyncHandler(handlerTo(FakeSink()), capacity: 0),
+        throwsArgumentError,
+      );
     });
 
     test('kind mismatch still fails fast via the inner handler kinds', () {
@@ -289,10 +321,7 @@ void main() {
           policy: StreamPolicy.always(FakeSink()),
         ),
       );
-      expect(
-        () => async.handle(rec(Level.info)),
-        throwsArgumentError,
-      );
+      expect(() => async.handle(rec(Level.info)), throwsArgumentError);
     });
 
     test('plugs into Logger via .handler', () async {
@@ -306,8 +335,7 @@ void main() {
       await async.close();
     });
 
-    test('close() drains the queue and flushes/closes inner sinks',
-        () async {
+    test('close() drains the queue and flushes/closes inner sinks', () async {
       final file = FileSink(p('async.log'));
       final async = AsyncHandler(
         Handler(format: fmt, policy: StreamPolicy.always(file), sink: file),

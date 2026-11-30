@@ -97,7 +97,7 @@ Handler(
 
 ### 3.1 `Emitter` — the format facade
 
-One class, a method per format; options are method params forwarded to underlying per-format encoders over a shared recursive value-tree walk:
+One class, a method per format; options are method params forwarded to underlying per-format encoders over a shared recursive value-tree walk. Structured timestamps normalize to UTC ISO 8601 so local `DateTime` values remain unambiguous:
 
 ```dart
 final emitter = Emitter();
@@ -118,7 +118,7 @@ Handler(format: (r) => emitter.json(r, indent: 4), ...);
 |---|---|---|
 | `text` | own renderer | themed; `\n` escapes (single), `│` blocks (multiline), full border frame + heading (boxed) |
 | `json` | `dart:convert` | `JsonEncoder.withIndent`; always escapes — effectively kind-agnostic |
-| `yaml` | `package:yaml_writer` 2.1 | kind-aware: multiline/boxed → `|` block scalars, single-line → escaped |
+| `yaml` | own emitter | kind-aware: multiline/boxed → `|` block scalars, single-line → escaped; arbitrary string keys are quoted faithfully |
 | `toml` | `package:toml` 0.18 (`TomlDocument.fromMap`) | kind-aware: multiline/boxed → `"""` multiline strings vs escaped |
 | `mace` | own emitter | kind-aware like yaml/toml; see §3.2 |
 | `logfmt` | own emitter | `k=v`, charm-style quoting; honors boxed kind with the border frame like text |

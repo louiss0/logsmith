@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'attr.dart';
 import 'handler.dart';
 import 'emitter.dart';
 import 'stream_policy.dart';
@@ -111,7 +112,7 @@ final class Logger {
     _handlers,
     captureCaller,
     _zoneAttrs,
-    {..._attrs, ...attrs},
+    {..._attrs, ...normalizeAttrs(attrs)},
   );
 
   /// Records [message] at [level] and fans out to every handler.

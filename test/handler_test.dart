@@ -51,6 +51,13 @@ class TerminalFakeSink extends FakeSink implements TerminalCapabilities {
   final bool supportsAnsiEscapes;
 }
 
+class RecordAwareFakeSink extends FakeSink implements RecordAwareSink {
+  final List<Record> writtenRecords = [];
+
+  @override
+  void afterWrite(Record record) => writtenRecords.add(record);
+}
+
 Record rec(
   Level level, {
   String message = 'msg',
@@ -118,6 +125,28 @@ void main() {
       expect(buffer.toString(), '\x1b[31mcolored\x1b[0m\n');
     });
 
+    test(
+      'AnsiSink forwards record-aware notifications to its wrapped sink',
+      () {
+        final aware = RecordAwareFakeSink();
+        final ansi = AnsiSink(
+          aware,
+          policy: const ColorPolicy(forceColor: false),
+        );
+        final h = Handler(
+          format: fmt,
+          policy: StreamPolicy.always(ansi),
+          sink: ansi,
+          colorEnvironment: const {},
+        );
+
+        h.handle(rec(Level.error, message: 'flush me'));
+
+        expect(aware.writtenRecords, hasLength(1));
+        expect(aware.writtenRecords.single.message, 'flush me');
+      },
+    );
+
     test('machine consumer detection applies even to terminal targets', () {
       final terminal = TerminalFakeSink();
       final h = Handler(
@@ -180,6 +209,17 @@ void main() {
       final out = FakeSink()..errorToThrow = StateError('boom');
       final h = Handler(format: fmt, sink: out);
       // stderr fallback should not throw either.
+      expect(() => h.handle(rec(Level.info)), returnsNormally);
+    });
+
+    test('a throwing onSinkError hook does not escape into app code', () {
+      final out = FakeSink()..errorToThrow = StateError('sink boom');
+      final h = Handler(
+        format: fmt,
+        sink: out,
+        onSinkError: (e, st) => throw StateError('hook boom'),
+      );
+
       expect(() => h.handle(rec(Level.info)), returnsNormally);
     });
 

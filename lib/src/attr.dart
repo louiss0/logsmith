@@ -37,12 +37,14 @@ Object? normalizeAttrValue(Object? value) {
     case Attr(:final value):
       return normalizeAttrValue(value);
     case Map():
-      return {
+      return Map<String, Object?>.unmodifiable({
         for (final MapEntry(:key, :value) in value.entries)
           '$key': normalizeAttrValue(value),
-      };
+      });
     case Iterable():
-      return [for (final e in value) normalizeAttrValue(e)];
+      return List<Object?>.unmodifiable([
+        for (final e in value) normalizeAttrValue(e),
+      ]);
     default:
       throw ArgumentError.value(
         value,

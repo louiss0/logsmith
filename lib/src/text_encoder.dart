@@ -9,6 +9,129 @@ import 'theme.dart';
 import 'themes.dart';
 import 'value_tree.dart';
 
+final _combiningMark = RegExp(r'^\p{M}$', unicode: true);
+
+// Wide/full-width ranges from Unicode EastAsianWidth, with the broad emoji
+// blocks grouped together. Terminal Unicode rendering is ultimately target-
+// dependent, but this is the standard wcwidth interpretation.
+const _wideRanges = <(int, int)>[
+  (0x1100, 0x115F),
+  (0x231A, 0x231B),
+  (0x2329, 0x232A),
+  (0x23E9, 0x23EC),
+  (0x23F0, 0x23F0),
+  (0x23F3, 0x23F3),
+  (0x25FD, 0x25FE),
+  (0x2614, 0x2615),
+  (0x2630, 0x2637),
+  (0x2648, 0x2653),
+  (0x267F, 0x267F),
+  (0x268A, 0x268F),
+  (0x2693, 0x2693),
+  (0x26A1, 0x26A1),
+  (0x26AA, 0x26AB),
+  (0x26BD, 0x26BE),
+  (0x26C4, 0x26C5),
+  (0x26CE, 0x26CE),
+  (0x26D4, 0x26D4),
+  (0x26EA, 0x26EA),
+  (0x26F2, 0x26F3),
+  (0x26F5, 0x26F5),
+  (0x26FA, 0x26FA),
+  (0x26FD, 0x26FD),
+  (0x2705, 0x2705),
+  (0x270A, 0x270B),
+  (0x2728, 0x2728),
+  (0x274C, 0x274C),
+  (0x274E, 0x274E),
+  (0x2753, 0x2755),
+  (0x2757, 0x2757),
+  (0x2795, 0x2797),
+  (0x27B0, 0x27B0),
+  (0x27BF, 0x27BF),
+  (0x2B1B, 0x2B1C),
+  (0x2B50, 0x2B50),
+  (0x2B55, 0x2B55),
+  (0x2E80, 0x303E),
+  (0x3041, 0x33FF),
+  (0x3400, 0x4DBF),
+  (0x4E00, 0x9FFF),
+  (0xA000, 0xA4CF),
+  (0xA960, 0xA97C),
+  (0xAC00, 0xD7A3),
+  (0xF900, 0xFAFF),
+  (0xFE10, 0xFE19),
+  (0xFE30, 0xFE6B),
+  (0xFF01, 0xFF60),
+  (0xFFE0, 0xFFE6),
+  (0x16FE0, 0x16FF6),
+  (0x17000, 0x18DFF),
+  (0x18E00, 0x191FF),
+  (0x1AFF0, 0x1AFFE),
+  (0x1B000, 0x1B2FB),
+  (0x1D300, 0x1D376),
+  (0x1F000, 0x1FAFF),
+  (0x20000, 0x3FFFD),
+];
+
+bool _inWideRange(int rune) {
+  var low = 0;
+  var high = _wideRanges.length;
+  while (low < high) {
+    final mid = (low + high) >> 1;
+    final range = _wideRanges[mid];
+    if (rune < range.$1) {
+      high = mid;
+    } else if (rune > range.$2) {
+      low = mid + 1;
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Approximate terminal cell width for printable text after ANSI removal.
+/// Combining marks, emoji modifiers and joiner continuations are zero-width;
+/// paired regional indicators count as one wide flag glyph.
+int _terminalWidth(String text) {
+  var width = 0;
+  var regionalHalfPending = false;
+  var skipJoinedGlyph = false;
+  for (final rune in stripAnsi(text).runes) {
+    if (rune == 0x200D) {
+      skipJoinedGlyph = true;
+      continue;
+    }
+    if (rune < 0x20 ||
+        (rune >= 0x7F && rune < 0xA0) ||
+        rune == 0x200B ||
+        rune == 0xFEFF ||
+        (rune >= 0xE0020 && rune <= 0xE007F) ||
+        (rune >= 0x1F3FB && rune <= 0x1F3FF)) {
+      continue;
+    }
+    if (rune >= 0x0300 && _combiningMark.hasMatch(String.fromCharCode(rune))) {
+      continue;
+    }
+    if (skipJoinedGlyph) {
+      skipJoinedGlyph = false;
+      continue;
+    }
+    if (rune >= 0x1F1E6 && rune <= 0x1F1FF) {
+      if (regionalHalfPending) {
+        regionalHalfPending = false;
+        continue;
+      }
+      regionalHalfPending = true;
+    } else {
+      regionalHalfPending = false;
+    }
+    width += _inWideRange(rune) ? 2 : 1;
+  }
+  return width;
+}
+
 /// The terminal renderer. Scalar conversion is shared with structured emitters.
 class TextRecordEncoder {
   TextRecordEncoder({Theme? theme}) : theme = theme ?? Themes.catppuccinMocha;
@@ -143,16 +266,12 @@ String textHeading(Record record, Theme theme) {
 }
 
 /// Full frame with an ANSI-aware width and the border theme's eight glyphs.
-String renderFrame(
-  Record record,
-  String body, {
-  Theme? theme,
-}) {
+String renderFrame(Record record, String body, {Theme? theme}) {
   final t = theme ?? Themes.catppuccinMocha;
   final border = t.borderTheme;
   final style = t.borderFor(record.level);
   final heading = ' ${textHeading(record, t)} ';
-  int width(String s) => stripAnsi(s).runes.length;
+  int width(String s) => _terminalWidth(s);
   final lines = body.split('\n');
   var inner = width(heading) + 2;
   for (final line in lines) {

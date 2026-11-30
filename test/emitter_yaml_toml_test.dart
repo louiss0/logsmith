@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:logsmith/logsmith.dart';
 import 'package:test/test.dart';
 import 'package:toml/toml.dart';
@@ -92,21 +94,13 @@ void main() {
 
     for (final kind in LoggerKind.values) {
       test('parse-back for $kind', () {
-        final decoded = plain(
-          loadYaml(emitter.yaml(sample(kind))),
-        )! as Map;
+        final decoded = plain(loadYaml(emitter.yaml(sample(kind))))! as Map;
         final escaped = kind == LoggerKind.singleLine;
         expect(decoded['level'], 'INFO');
         expect(decoded['time'], '2026-01-01T00:00:00.000Z');
-        expect(
-          decoded['message'],
-          escaped ? r'hello\nworld' : 'hello\nworld',
-        );
+        expect(decoded['message'], escaped ? r'hello\nworld' : 'hello\nworld');
         expect(decoded['name'], 'service');
-        expect(
-          decoded['stackTrace'],
-          escaped ? r'frame\nnext' : 'frame\nnext',
-        );
+        expect(decoded['stackTrace'], escaped ? r'frame\nnext' : 'frame\nnext');
         expect(decoded['caller'], 'main:1');
         expect(decoded['error'], 'bad thing');
         expect(decoded['attrs'], {
@@ -133,6 +127,108 @@ void main() {
         'message': 'ok',
         'attrs': <String, Object?>{},
       });
+    });
+
+    test('parse-back preserves multiline string edge cases', () {
+      const values = [
+        'line\n',
+        'line\n\n',
+        '\nleading',
+        'space  \n  indented',
+        'bell\u0007',
+        'quotes "and" \\ slashes\nnext',
+      ];
+      for (final value in values) {
+        final record = Record(
+          time: DateTime.utc(2026),
+          level: Level.info,
+          message: value,
+          kind: LoggerKind.multiline,
+        );
+        final decoded = plain(loadYaml(emitter.yaml(record)))! as Map;
+        expect(
+          decoded['message'],
+          value,
+          reason: 'value: ${jsonEncode(value)}',
+        );
+      }
+    });
+
+    test('parse-back preserves YAML line-break and control characters', () {
+      const values = [
+        'a\r\nb',
+        'x\u0085y\nz',
+        'x\u2028y\nz',
+        'x\u2029y\nz',
+        'delete\u007f\nnext',
+        'c1\u009f\nnext',
+      ];
+      for (final value in values) {
+        final record = Record(
+          time: DateTime.utc(2026),
+          level: Level.info,
+          message: value,
+          kind: LoggerKind.multiline,
+        );
+        final decoded = plain(loadYaml(emitter.yaml(record)))! as Map;
+        expect(
+          decoded['message'],
+          value,
+          reason: 'value code units: ${value.codeUnits}',
+        );
+      }
+    });
+
+    test('parse-back preserves string keys requiring YAML quoting', () {
+      final attrs = {
+        'true': 1,
+        'null': 2,
+        '123': 3,
+        '#hash': 4,
+        '': 5,
+        'sp ace': 6,
+        'a:b': 7,
+        'line\nkey': 8,
+        'nel\u0085key': 9,
+        'control\u0001key': 10,
+      };
+      final record = Record(
+        time: DateTime.utc(2026),
+        level: Level.info,
+        message: 'keys',
+        attrs: attrs,
+        kind: LoggerKind.singleLine,
+      );
+
+      final decoded = plain(loadYaml(emitter.yaml(record)))! as Map;
+
+      expect(decoded['attrs'], attrs);
+    });
+
+    test('parse-back preserves nested collection shapes', () {
+      final attrs = {
+        'nestedLists': [
+          ['a', 'b'],
+          ['c'],
+        ],
+        'mapsInList': [
+          {'a': 1, 'b': 2},
+          {'c': 3},
+        ],
+        'multilineItems': ['a\nb', 'c'],
+        'empty': {'map': <String, Object?>{}, 'list': <Object?>[]},
+      };
+      final record = Record(
+        time: DateTime.utc(2026),
+        level: Level.info,
+        message: 'shapes',
+        attrs: attrs,
+        kind: LoggerKind.multiline,
+      );
+
+      final decoded = plain(loadYaml(emitter.yaml(record)))! as Map;
+
+      expect(decoded['attrs'], attrs);
     });
   });
 
@@ -193,21 +289,13 @@ void main() {
 
     for (final kind in LoggerKind.values) {
       test('parse-back for $kind', () {
-        final decoded = TomlDocument.parse(
-          emitter.toml(sample(kind)),
-        ).toMap();
+        final decoded = TomlDocument.parse(emitter.toml(sample(kind))).toMap();
         final escaped = kind == LoggerKind.singleLine;
         expect(decoded['level'], 'INFO');
         expect(decoded['time'], '2026-01-01T00:00:00.000Z');
-        expect(
-          decoded['message'],
-          escaped ? r'hello\nworld' : 'hello\nworld',
-        );
+        expect(decoded['message'], escaped ? r'hello\nworld' : 'hello\nworld');
         expect(decoded['name'], 'service');
-        expect(
-          decoded['stackTrace'],
-          escaped ? r'frame\nnext' : 'frame\nnext',
-        );
+        expect(decoded['stackTrace'], escaped ? r'frame\nnext' : 'frame\nnext');
         expect(decoded['caller'], 'main:1');
         expect(decoded['error'], 'bad thing');
         // TOML has no null literal; the null list element is omitted.

@@ -59,10 +59,7 @@ void main() {
       attrs: const {},
       kind: LoggerKind.singleLine,
     );
-    expect(
-      emitter.mace(base),
-      contains(r'message: "hello\nworld"'),
-    );
+    expect(emitter.mace(base), contains(r'message: "hello\nworld"'));
 
     final multi = Record(
       time: DateTime.utc(2026),
@@ -70,10 +67,7 @@ void main() {
       message: 'hello\nworld',
       kind: LoggerKind.multiline,
     );
-    expect(
-      emitter.mace(multi),
-      contains('message: """hello\nworld"""'),
-    );
+    expect(emitter.mace(multi), contains('message: """hello\nworld"""'));
   });
 
   test(r'$( interpolation hazard is escaped as $(', () {
@@ -83,10 +77,7 @@ void main() {
       message: r'cost: $(x) done',
       kind: LoggerKind.singleLine,
     );
-    expect(
-      emitter.mace(record),
-      contains('message: "cost: \\u0024(x) done"'),
-    );
+    expect(emitter.mace(record), contains('message: "cost: \\u0024(x) done"'));
     // A safe $ not followed by ( stays literal.
     final safe = Record(
       time: DateTime.utc(2026),
@@ -106,7 +97,10 @@ void main() {
     );
     expect(
       emitter.mace(record),
-      contains(r'message: "a\"b\\c\td\re' '\\u0001f"'),
+      contains(
+        r'message: "a\"b\\c\td\re'
+        '\\u0001f"',
+      ),
     );
   });
 
@@ -115,7 +109,11 @@ void main() {
       time: DateTime.utc(2026),
       level: Level.info,
       message: 'ok',
-      attrs: {'gone': null, 'keep': 'yes', 'list': [1, null, 2]},
+      attrs: {
+        'gone': null,
+        'keep': 'yes',
+        'list': [1, null, 2],
+      },
       kind: LoggerKind.singleLine,
     );
     final out = emitter.mace(record);
@@ -183,20 +181,23 @@ void main() {
     expect(out, contains('ninf: "-Infinity"'));
   });
 
-  test('floats always keep a fractional part; exponents expand fixed-point', () {
-    final record = Record(
-      time: DateTime.utc(2026),
-      level: Level.info,
-      message: 'ok',
-      attrs: {'whole': 1.0, 'tiny': 1.5e-7, 'big': 1e21, 'neg': -2.5},
-      kind: LoggerKind.singleLine,
-    );
-    final out = emitter.mace(record);
-    expect(out, contains('whole: 1.0'));
-    expect(out, contains('tiny: 0.00000015'));
-    expect(out, contains('big: 1000000000000000000000.0'));
-    expect(out, contains('neg: -2.5'));
-  });
+  test(
+    'floats always keep a fractional part; exponents expand fixed-point',
+    () {
+      final record = Record(
+        time: DateTime.utc(2026),
+        level: Level.info,
+        message: 'ok',
+        attrs: {'whole': 1.0, 'tiny': 1.5e-7, 'big': 1e21, 'neg': -2.5},
+        kind: LoggerKind.singleLine,
+      );
+      final out = emitter.mace(record);
+      expect(out, contains('whole: 1.0'));
+      expect(out, contains('tiny: 0.00000015'));
+      expect(out, contains('big: 1000000000000000000000.0'));
+      expect(out, contains('neg: -2.5'));
+    },
+  );
 
   test('Mace encoder supports all logger kinds', () {
     expect(MaceRecordEncoder.supportedKinds, LoggerKind.values.toSet());

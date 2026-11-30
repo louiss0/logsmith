@@ -124,6 +124,28 @@ void main() {
       expect(() => r.attrs['x'] = 1, throwsUnsupportedError);
     });
 
+    test('deeply freezes normalized collection attrs', () {
+      final r = Record(
+        time: DateTime.utc(2024),
+        level: Level.info,
+        message: 'hello',
+        attrs: {
+          'tags': ['a', 'b'],
+          'ctx': {
+            'ids': [1, 2],
+          },
+        },
+        kind: LoggerKind.singleLine,
+      );
+
+      final tags = r.attrs['tags']! as List<Object?>;
+      final ctx = r.attrs['ctx']! as Map<String, Object?>;
+      final ids = ctx['ids']! as List<Object?>;
+      expect(() => tags.add('c'), throwsUnsupportedError);
+      expect(() => ctx['request_id'] = 'r1', throwsUnsupportedError);
+      expect(() => ids.add(3), throwsUnsupportedError);
+    });
+
     test('normalizes attrs and stores optional fields', () {
       final st = StackTrace.current;
       final r = Record(

@@ -133,6 +133,31 @@ void main() {
     },
   );
 
+  test('structured output normalizes local DateTimes to UTC', () {
+    final localTime = DateTime(2026, 3, 4, 5, 6, 7);
+    final localAttr = DateTime(2025, 2, 3, 4, 5, 6);
+    final record = Record(
+      time: localTime,
+      level: Level.info,
+      message: 'time',
+      attrs: {'local': localAttr},
+      kind: LoggerKind.singleLine,
+    );
+
+    final decoded = jsonDecode(emitter.json(record)) as Map<String, dynamic>;
+
+    expect(decoded['time'], endsWith('Z'));
+    expect(decoded['attrs'], {'local': endsWith('Z')});
+    expect(
+      DateTime.parse(decoded['time']! as String).toUtc(),
+      localTime.toUtc(),
+    );
+    expect(
+      DateTime.parse((decoded['attrs']! as Map)['local']! as String).toUtc(),
+      localAttr.toUtc(),
+    );
+  });
+
   test('supported kinds include boxed', () {
     expect(JsonRecordEncoder.supportedKinds, LoggerKind.values.toSet());
     expect(LogfmtRecordEncoder.supportedKinds, LoggerKind.values.toSet());

@@ -4,11 +4,12 @@ import 'record.dart';
 ///
 /// Metadata precedes attributes, which have their own namespace to prevent
 /// collisions. Absent optional metadata is omitted; null attributes survive.
-/// Dates use ISO 8601, durations use integer microseconds, and URIs use strings.
+/// Dates normalize to UTC ISO 8601 so local timestamps remain unambiguous,
+/// durations use integer microseconds, and URIs use strings.
 /// Errors and stack traces use their diagnostic string representations.
 Map<String, Object?> recordToValueTree(Record record) => {
   'level': record.level.name,
-  'time': record.time.toIso8601String(),
+  'time': record.time.toUtc().toIso8601String(),
   'message': record.message,
   if (record.name != null) 'name': record.name,
   'attrs': valueToTree(record.attrs),
@@ -22,7 +23,7 @@ Map<String, Object?> recordToValueTree(Record record) => {
 Object? valueToTree(Object? value) => switch (value) {
   null || String() || bool() => value,
   num() => value.isFinite ? value : value.toString(),
-  DateTime() => value.toIso8601String(),
+  DateTime() => value.toUtc().toIso8601String(),
   Duration() => value.inMicroseconds,
   Uri() => value.toString(),
   Map() => {

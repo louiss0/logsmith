@@ -4,21 +4,25 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'color.dart';
 import 'handler.dart';
 import 'level.dart';
 import 'record.dart';
+import 'record_aware_sink.dart';
 import 'stream_policy.dart';
 
 /// Flushes and closes a sink owned by a [Handler] at shutdown (spec §5).
 ///
 /// `stdout`/`stderr` are process-shared streams — they are flushed,
 /// never closed. [FileSink]/[RotatingFileSink]/[IOSink] are flushed and
-/// closed; other [StringSink]s (e.g. test fakes) have no async buffer
-/// to drain and are left alone. Errors are reported through
-/// [onSinkError], never thrown.
+/// closed; [AnsiSink] forwards close to its wrapped sink; other
+/// [StringSink]s (e.g. test fakes) have no async buffer to drain and are
+/// left alone. Errors are reported through [onSinkError], never thrown.
 Future<void> closeSink(StringSink sink, {SinkErrorHandler? onSinkError}) async {
   try {
-    if (sink case final FileSink file) {
+    if (sink case final AnsiSink ansi) {
+      await closeSink(ansi.sink, onSinkError: onSinkError);
+    } else if (sink case final FileSink file) {
       await file.close();
     } else if (sink case final RotatingFileSink rotating) {
       rotating.close();
@@ -49,9 +53,8 @@ final class FileSink implements RecordAwareSink {
     this.onSinkError,
   }) {
     try {
-      _sink = File(path).openWrite(
-        mode: append ? FileMode.append : FileMode.write,
-      );
+      _sink = File(path)
+          .openWrite(mode: append ? FileMode.append : FileMode.write);
     } catch (e, st) {
       reportSinkError(onSinkError, e, st);
       _sink = null;
@@ -157,9 +160,9 @@ final class RotatingFileSink implements RecordAwareSink {
     int maxFiles = 5,
     this.flushOn = Level.error,
     this.onSinkError,
-  })  : _path = path,
-        _maxBytes = maxBytes,
-        _maxFiles = maxFiles {
+  }) : _path = path,
+       _maxBytes = maxBytes,
+       _maxFiles = maxFiles {
     if (maxBytes < 1) {
       throw ArgumentError.value(maxBytes, 'maxBytes', 'must be >= 1');
     }
@@ -184,10 +187,7 @@ final class RotatingFileSink implements RecordAwareSink {
 
   String _rotated(int index) {
     final dot = _path.lastIndexOf('.');
-    final slash = math.max(
-      _path.lastIndexOf('/'),
-      _path.lastIndexOf('\\'),
-    );
+    final slash = math.max(_path.lastIndexOf('/'), _path.lastIndexOf('\\'));
     if (dot > slash) {
       return '${_path.substring(0, dot)}.$index${_path.substring(dot)}';
     }
@@ -301,8 +301,8 @@ final class AsyncHandler {
     this._inner, {
     int capacity = 1024,
     SinkErrorHandler? onSinkError,
-  })  : _capacity = capacity,
-        _onSinkError = onSinkError {
+  }) : _capacity = capacity,
+       _onSinkError = onSinkError {
     if (capacity < 1) {
       throw ArgumentError.value(capacity, 'capacity', 'must be >= 1');
     }

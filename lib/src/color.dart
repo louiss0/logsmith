@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'record.dart';
+import 'record_aware_sink.dart';
+
 /// The maximum color depth supported by an output target.
 enum ColorProfile { ansi16, ansi256, truecolor }
 
@@ -267,7 +270,8 @@ String stripAnsiStyling(String text) => text.replaceAll(_sgrPattern, '');
 /// String sink wrapper for a target's policy. Write complete escape sequences
 /// in each call (as Style.apply does); arbitrary chunked byte streams are not
 /// parsed incrementally. The wrapped sink remains owned by its caller.
-final class AnsiSink implements StringSink, TerminalCapabilities {
+final class AnsiSink
+    implements StringSink, TerminalCapabilities, RecordAwareSink {
   AnsiSink(this.sink, {ColorPolicy? policy})
     : policy = policy ?? ColorPolicy.current;
   final StringSink sink;
@@ -296,4 +300,9 @@ final class AnsiSink implements StringSink, TerminalCapabilities {
       write(objects.join(separator));
   @override
   void writeCharCode(int charCode) => write(String.fromCharCode(charCode));
+
+  @override
+  void afterWrite(Record record) {
+    if (sink case final RecordAwareSink aware) aware.afterWrite(record);
+  }
 }

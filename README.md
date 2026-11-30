@@ -1,39 +1,131 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# logsmith
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+A declarative structured-logging library for Dart, inspired by Go's `log/slog` and `charmbracelet/log`.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/tools/pub/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+logsmith is terminal-first but format-aware: one immutable `Record` model can render as themed terminal output, JSON, YAML, TOML, Mace, or logfmt, with explicit stdout/stderr routing and testable sinks.
 
 ## Features
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+- Typed structured attributes, including nested maps and lists
+- Three logger kinds: single-line, multiline, and boxed terminal output
+- Six emitters: text, JSON, YAML, TOML, Mace, and logfmt
+- Level-based stdout/stderr routing with custom stream policies
+- Fifty bundled terminal themes with dark/light pairing and color-depth quantization
+- `NO_COLOR`, force-color, terminal-capability, and machine-consumer detection
+- File and rotating-file sinks, plus bounded asynchronous delivery
+- Pure Dart runtime; no Flutter dependency
 
 ## Getting started
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+Add the package:
 
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
+```sh
+dart pub add logsmith
 ```
 
-## Additional information
+Then create a logger with a handler:
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+```dart
+import 'package:logsmith/logsmith.dart';
+
+void main() {
+  const emitter = Emitter();
+  final terminal = Handler(
+    format: (record) => emitter.text(record),
+  );
+
+  final log = Logger.singleLine(name: 'billing', handlers: [terminal]);
+
+  log.info(
+    'invoice charged',
+    attrs: {
+      'invoice_id': 'inv-1024',
+      'amount': 19.99,
+      'currency': 'USD',
+    },
+  );
+
+  log.withAttrs({'request_id': 'req-42'}).success('charge confirmed');
+}
+```
+
+## Formats
+
+Every emitter method is a formatter seam and can be passed to a handler:
+
+```dart
+const emitter = Emitter();
+
+final jsonHandler = Handler(format: emitter.json);
+final logfmtHandler = Handler(format: emitter.logfmt);
+final prettyJsonHandler = Handler(
+  format: (record) => emitter.json(record, indent: 2),
+);
+```
+
+The available methods are `text`, `json`, `yaml`, `toml`, `mace`, and `logfmt`. Structured formats preserve nested attrs. `text` and `logfmt` can render boxed records inside border frames.
+
+## Routing and files
+
+By default, records below warning go to the primary sink and warning-or-higher records go to stderr. Use `StreamPolicy` to choose routing explicitly:
+
+```dart
+import 'dart:io';
+
+import 'package:logsmith/logsmith.dart';
+
+Future<void> main() async {
+  const emitter = Emitter();
+  await Directory('logs').create(recursive: true);
+  final file = FileSink('logs/app.log', flushOn: Level.error);
+  final fileHandler = Handler(
+    format: emitter.json,
+    policy: StreamPolicy.always(file),
+    sink: file,
+  );
+  final terminalHandler = Handler(format: (r) => emitter.text(r));
+
+  final log = Logger.multiline(
+    name: 'worker',
+    handlers: [terminalHandler, fileHandler],
+  );
+
+  log.warning('retrying upstream', attrs: {'attempt': 2});
+  log.error('upstream failed', error: StateError('connection reset'));
+
+  await file.close();
+}
+```
+
+`RotatingFileSink` adds size-based rotation. `AsyncHandler` provides a bounded, drop-oldest queue around another handler:
+
+```dart
+final async = AsyncHandler(fileHandler, capacity: 1024);
+final log = Logger.singleLine(handlers: [async.handler]);
+
+// Before process exit:
+await async.close();
+```
+
+## Examples
+
+Run the API tour:
+
+```sh
+dart run example/logsmith_example.dart
+```
+
+Generate and browse the theme/format showcase:
+
+```sh
+dart run example/showcase.dart
+dart run example/view_showcase.dart
+```
+
+## Project status
+
+This package is pre-release. The v1 behavior is specified in `docs/spec-v1.md`; color-policy decisions are documented in `docs/adr/0001-machine-consumer-color-detection.md`.
+
+## License
+
+See `LICENSE`.

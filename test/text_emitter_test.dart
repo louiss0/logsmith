@@ -161,6 +161,28 @@ void main() {
     },
   );
 
+  test('boxed frames pad wide East Asian text by terminal display width', () {
+    int paddingAfter(String message) {
+      final text = stripAnsi(
+        emitter.text(
+          sample(LoggerKind.boxed, message: message),
+          theme: const Theme(borderTheme: BorderTheme.ascii),
+        ),
+      );
+      final body = text.split('\n')[1];
+      return RegExp('${RegExp.escape(message)}( +)\\|')
+          .firstMatch(body)!
+          .group(1)!
+          .length;
+    }
+
+    // Both strings occupy four terminal cells: `\u4f60\u597d` is two
+    // wide runes, `abcd` is four narrow runes. Correct frames need
+    // identical padding.
+    expect(paddingAfter('\u4f60\u597d'), paddingAfter('abcd'));
+    expect(paddingAfter('cafe\u0301'), paddingAfter('cafe'));
+  });
+
   test(
     'border uses active variant accent and permits an explicit override',
     () {

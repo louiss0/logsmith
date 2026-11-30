@@ -165,6 +165,22 @@ void main() {
       expect(rec.records.single.attrs, isEmpty);
     });
 
+    test('withAttrs snapshots nested collections', () {
+      final rec = recorder();
+      final nested = {'count': 1};
+      final log = Logger.singleLine(handlers: [rec.handler])
+          .withAttrs({'nested': nested});
+
+      nested['count'] = 2;
+      log.info('m');
+
+      expect(rec.records.single.attrs['nested'], {'count': 1});
+      expect(
+        () => (rec.records.single.attrs['nested']! as Map)['count'] = 3,
+        throwsUnsupportedError,
+      );
+    });
+
     test('withAttrs chains and preserves kind/name/captureCaller', () {
       final rec = recorder();
       final log = Logger.boxed(
