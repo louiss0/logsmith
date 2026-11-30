@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'showcase/generate.dart';
+import 'showcase/generated/index.dart';
 
 Future<void> main(List<String> args) async {
   const sections = [
     'json',
     'toml',
     'yaml',
+    'mace',
     'borders',
     'kinds',
     'levels',
@@ -21,7 +22,9 @@ Future<void> main(List<String> args) async {
         'Usage: dart run example/view_showcase.dart '
         '[${sections.join('|')}] [--seconds=10]',
       );
-      stdout.writeln('Displays each preview once, then exits. Ctrl+C stops.');
+      stdout.writeln(
+        'Runs each generated Dart example once, then exits. Ctrl+C stops.',
+      );
       return;
     }
     if (arg.startsWith('--seconds=')) {
@@ -41,39 +44,29 @@ Future<void> main(List<String> args) async {
   }
 
   stdout.encoding = utf8;
-  final root = Directory.fromUri(previewRoot);
-  if (!root.existsSync()) await generatePreviews(root);
-  final files = <File>[];
-  for (final name in section == null ? sections : [section]) {
-    final directory = Directory.fromUri(root.uri.resolve('$name/'));
-    if (!directory.existsSync()) continue;
-    final entries =
-        directory
-            .listSync()
-            .whereType<File>()
-            .where((file) => file.path.endsWith('.ansi'))
-            .toList()
-          ..sort((a, b) => a.path.compareTo(b.path));
-    files.addAll(entries);
-  }
-  if (files.isEmpty) {
-    stderr.writeln('No previews found. Run: dart run example/showcase.dart');
+  final names = [
+    for (final name in section == null ? sections : [section])
+      ...generatedExamples.keys.where((key) => key.startsWith('$name/')),
+  ];
+  if (names.isEmpty) {
+    stderr.writeln(
+      'No generated examples found. Run: dart run example/showcase.dart',
+    );
     exitCode = 1;
     return;
   }
 
   final delay = Duration(milliseconds: (seconds * 1000).round());
-  for (var index = 0; index < files.length; index++) {
-    final file = files[index];
+  for (var index = 0; index < names.length; index++) {
+    final name = names[index];
     stdout.write('\x1b[0m\x1b[2J\x1b[H');
     stdout.writeln(
-      '[${index + 1}/${files.length}] '
-      '${file.uri.pathSegments.reversed.take(2).toList().reversed.join('/')} '
+      '[${index + 1}/${names.length}] $name '
       '— ${seconds}s — Ctrl+C to stop\n',
     );
-    stdout.writeln(await file.readAsString(encoding: utf8));
+    generatedExamples[name]!();
     await stdout.flush();
     await Future<void>.delayed(delay);
   }
-  stdout.writeln('\x1b[0mFinished: ${files.length} previews.');
+  stdout.writeln('\x1b[0mFinished: ${names.length} examples.');
 }
