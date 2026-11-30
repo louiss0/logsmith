@@ -109,7 +109,7 @@ void main() {
         isTerminal: true,
         environment: {'NO_COLOR': ''},
       ).enabled,
-      isFalse,
+      isTrue,
     );
     expect(
       ColorPolicy.detect(isTerminal: false, environment: {}).enabled,
@@ -128,6 +128,112 @@ void main() {
     sink.write('\x1b[31mred\x1b[0m');
     sink.writeln('\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\');
     expect(buffer.toString(), 'redlink\n');
+  });
+
+  test('terminal capability and environment color precedence', () {
+    expect(
+      ColorPolicy.detect(
+        isTerminal: true,
+        supportsAnsi: false,
+        environment: {},
+      ).enabled,
+      isFalse,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: true,
+        environment: {'TERM': 'dumb'},
+      ).enabled,
+      isFalse,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: true,
+        environment: {'CLICOLOR': '0'},
+      ).enabled,
+      isFalse,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: false,
+        environment: {'FORCE_COLOR': '1'},
+      ).enabled,
+      isTrue,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: false,
+        environment: {'CLICOLOR_FORCE': '1'},
+      ).enabled,
+      isTrue,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: false,
+        environment: {'NO_COLOR': '1', 'FORCE_COLOR': '1'},
+      ).enabled,
+      isFalse,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: false,
+        environment: {'NO_COLOR': '1'},
+        forceColor: true,
+      ).enabled,
+      isTrue,
+    );
+  });
+
+  test('machine consumer markers disable color even on a terminal', () {
+    for (final key in [
+      'AI_AGENT',
+      'AGENT',
+      'CLAUDECODE',
+      'CLAUDE_CODE_CHILD_SESSION',
+      'CODEX_THREAD_ID',
+      'CODEX_CI',
+      'GEMINI_CLI',
+      'CURSOR_AGENT',
+      'OPENCODE',
+      'GOOSE_TERMINAL',
+      'COPILOT_CLI',
+      'COPILOT_AGENT_SESSION_ID',
+    ]) {
+      expect(
+        ColorPolicy.detect(isTerminal: true, environment: {key: '1'}).enabled,
+        isFalse,
+        reason: key,
+      );
+    }
+    expect(
+      ColorPolicy.detect(isTerminal: true, environment: {'AGENT': '0'}).enabled,
+      isTrue,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: true,
+        environment: {'MY_AGENT': '1'},
+        machineConsumerEnvironmentKeys: ['MY_AGENT'],
+      ).enabled,
+      isFalse,
+    );
+    expect(
+      ColorPolicy.detect(
+        isTerminal: true,
+        environment: {'AI_AGENT': 'claude'},
+        isMachineConsumer: false,
+      ).enabled,
+      isTrue,
+    );
+  });
+
+  test('disabled color removes SGR styling but preserves hyperlinks', () {
+    const link = '\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\';
+    final output = const Style(fg: Color.ansi(1), bold: true).apply(
+      '\x1b[1;31mred\x1b[0m $link',
+      policy: const ColorPolicy(noColor: true),
+    );
+    expect(output, 'red $link');
   });
 
   test('zone overrides nest, survive awaits and restore', () async {

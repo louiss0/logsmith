@@ -215,6 +215,22 @@ void main() {
     });
   });
 
+  test('disabled color preserves OSC-8 hyperlinks without SGR styling', () {
+    ColorPolicy.run(const ColorPolicy(forceColor: false), () {
+      final record = Record(
+        time: DateTime.utc(2026),
+        level: Level.info,
+        message: 'm',
+        kind: LoggerKind.singleLine,
+        attrs: {'u': Uri.parse('https://a')},
+      );
+      final text = emitter.text(record);
+      expect(text, contains('\x1b]8;;https://a\x1b\\'));
+      expect(text, contains('\x1b]8;;\x1b\\'));
+      expect(text.contains('\x1b['), isFalse);
+    });
+  });
+
   test('boxed logfmt uses frame and preserves continuations', () {
     final result = stripAnsi(emitter.logfmt(sample(LoggerKind.boxed)));
     expect(result, startsWith('╭─  INFO  in svc 2026-01-01T00:00:00.000Z '));

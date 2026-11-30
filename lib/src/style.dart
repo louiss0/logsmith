@@ -52,7 +52,7 @@ final class Style {
   /// Apply this style at the current target depth. Reopens after nested resets.
   String apply(String text, {ColorPolicy? policy}) {
     final target = policy ?? ColorPolicy.current;
-    if (!target.enabled) return stripAnsi(text);
+    if (!target.enabled) return stripAnsiStyling(text);
     final codes = <String>[
       if (bold == true) '1',
       if (dim == true) '2',

@@ -103,33 +103,109 @@ final class Color {
   int get hashCode => Object.hash(index, red, green, blue);
 }
 
-/// Output-specific color policy. Force overrides NO_COLOR and TTY detection.
-/// Use [run] for async-safe, nested overrides without global state.
+/// Terminal capability information exposed by an output target. Unknown
+/// custom sinks are treated as non-terminals unless they implement this.
+abstract interface class TerminalCapabilities {
+  bool get isTerminal;
+  bool get supportsAnsiEscapes;
+}
+
+(bool, bool) _capabilitiesForSink(StringSink sink) {
+  if (identical(sink, stdout)) {
+    return (stdout.hasTerminal, stdout.supportsAnsiEscapes);
+  }
+  if (identical(sink, stderr)) {
+    return (stderr.hasTerminal, stderr.supportsAnsiEscapes);
+  }
+  if (sink case final TerminalCapabilities capabilities) {
+    return (capabilities.isTerminal, capabilities.supportsAnsiEscapes);
+  }
+  return (false, false);
+}
+
+/// Output-specific color policy. Explicit force overrides NO_COLOR and TTY
+/// detection; environment force variables lose to NO_COLOR. Use [run] for
+/// async-safe, nested overrides without global state.
 final class ColorPolicy {
   const ColorPolicy({
     this.isTerminal = true,
+    this.supportsAnsi = true,
+    this.isMachineConsumer = false,
     this.noColor = false,
     this.forceColor,
     this.profile = ColorProfile.truecolor,
   });
-  final bool isTerminal, noColor;
+  final bool isTerminal, supportsAnsi, isMachineConsumer, noColor;
   final bool? forceColor;
   final ColorProfile profile;
-  bool get enabled => forceColor ?? (isTerminal && !noColor);
+  bool get enabled =>
+      forceColor ??
+      (isTerminal && supportsAnsi && !isMachineConsumer && !noColor);
+
+  /// High-confidence environment markers for machine consumers.
+  static const defaultMachineConsumerEnvironmentKeys = <String>{
+    'AI_AGENT',
+    'AGENT',
+    'CLAUDECODE',
+    'CLAUDE_CODE',
+    'CLAUDE_CODE_CHILD_SESSION',
+    'CODEX_THREAD_ID',
+    'CODEX_CI',
+    'GEMINI_CLI',
+    'CURSOR_AGENT',
+    'OPENCODE',
+    'GOOSE_TERMINAL',
+    'COPILOT_CLI',
+    'COPILOT_AGENT_SESSION_ID',
+  };
+
+  static bool _activeValue(String? value) {
+    final normalized = value?.trim().toLowerCase();
+    return normalized != null &&
+        normalized.isNotEmpty &&
+        normalized != '0' &&
+        normalized != 'false' &&
+        normalized != 'no' &&
+        normalized != 'off';
+  }
+
+  static bool _markerActive(Map<String, String> env, String key) =>
+      _activeValue(env[key]);
 
   factory ColorPolicy.detect({
     bool? isTerminal,
+    bool? supportsAnsi,
+    bool? isMachineConsumer,
     Map<String, String>? environment,
     bool? forceColor,
     ColorProfile? profile,
+    Iterable<String> machineConsumerEnvironmentKeys = const [],
   }) {
     final env = environment ?? Platform.environment;
     final term = env['TERM'] ?? '';
     final colorTerm = env['COLORTERM'] ?? '';
+    final terminal = isTerminal ?? stdout.hasTerminal;
+    final machineConsumer =
+        isMachineConsumer ??
+        {
+          ...defaultMachineConsumerEnvironmentKeys,
+          ...machineConsumerEnvironmentKeys,
+        }.any((key) => _markerActive(env, key));
+    final noColor =
+        (env['NO_COLOR']?.isNotEmpty ?? false) ||
+        env['CLICOLOR']?.trim() == '0';
+    final environmentForce =
+        _activeValue(env['FORCE_COLOR']) || _activeValue(env['CLICOLOR_FORCE']);
+    final ansi =
+        (supportsAnsi ??
+            (isTerminal == null ? stdout.supportsAnsiEscapes : true)) &&
+        term.toLowerCase() != 'dumb';
     return ColorPolicy(
-      isTerminal: isTerminal ?? stdout.hasTerminal,
-      noColor: env.containsKey('NO_COLOR'),
-      forceColor: forceColor,
+      isTerminal: terminal,
+      supportsAnsi: ansi,
+      isMachineConsumer: machineConsumer,
+      noColor: noColor,
+      forceColor: forceColor ?? (environmentForce && !noColor ? true : null),
       profile:
           profile ??
           (colorTerm == 'truecolor' || colorTerm == '24bit'
@@ -140,31 +216,75 @@ final class ColorPolicy {
     );
   }
 
+  /// Detects policy for a specific output sink. `stdout` and `stderr` use
+  /// their own terminal state; sinks implementing [TerminalCapabilities]
+  /// report their own; all other sinks default to non-terminal.
+  factory ColorPolicy.detectForSink(
+    StringSink sink, {
+    Map<String, String>? environment,
+    bool? forceColor,
+    ColorProfile? profile,
+    bool? isMachineConsumer,
+    Iterable<String> machineConsumerEnvironmentKeys = const [],
+  }) {
+    final (terminal, ansi) = _capabilitiesForSink(sink);
+    return ColorPolicy.detect(
+      isTerminal: terminal,
+      supportsAnsi: ansi,
+      isMachineConsumer: isMachineConsumer,
+      environment: environment,
+      forceColor: forceColor,
+      profile: profile,
+      machineConsumerEnvironmentKeys: machineConsumerEnvironmentKeys,
+    );
+  }
+
   static final Object _zoneKey = Object();
-  static ColorPolicy get current =>
-      Zone.current[_zoneKey] as ColorPolicy? ?? ColorPolicy.detect();
+
+  /// The policy explicitly installed in the current zone, if any.
+  static ColorPolicy? get zoneOverride =>
+      Zone.current[_zoneKey] as ColorPolicy?;
+
+  static ColorPolicy get current => zoneOverride ?? ColorPolicy.detect();
   static T run<T>(ColorPolicy policy, T Function() body) =>
       runZoned(body, zoneValues: {_zoneKey: policy});
-  String apply(String text) => enabled ? text : stripAnsi(text);
+  String apply(String text) => enabled ? text : stripAnsiStyling(text);
 }
 
 final _ansiPattern = RegExp(
   r'\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)|\x1B\[[0-?]*[ -/]*[@-~]|\x1B[@-_]',
 );
 
+final _sgrPattern = RegExp(r'\x1B\[[0-?]*[ -/]*m');
+
 /// Removes CSI styling/control sequences and OSC sequences (including links).
 String stripAnsi(String text) => text.replaceAll(_ansiPattern, '');
+
+/// Removes only SGR styling sequences, preserving OSC hyperlinks and other
+/// non-styling terminal sequences.
+String stripAnsiStyling(String text) => text.replaceAll(_sgrPattern, '');
 
 /// String sink wrapper for a target's policy. Write complete escape sequences
 /// in each call (as Style.apply does); arbitrary chunked byte streams are not
 /// parsed incrementally. The wrapped sink remains owned by its caller.
-final class AnsiSink implements StringSink {
+final class AnsiSink implements StringSink, TerminalCapabilities {
   AnsiSink(this.sink, {ColorPolicy? policy})
     : policy = policy ?? ColorPolicy.current;
   final StringSink sink;
   final ColorPolicy policy;
+
   @override
-  void write(Object? object) => sink.write(policy.apply('$object'));
+  bool get isTerminal => _capabilitiesForSink(sink).$1;
+
+  @override
+  bool get supportsAnsiEscapes => _capabilitiesForSink(sink).$2;
+
+  @override
+  void write(Object? object) {
+    final text = '$object';
+    sink.write(policy.enabled ? text : stripAnsi(text));
+  }
+
   @override
   void writeln([Object? object = '']) {
     write(object);

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'color.dart';
 import 'logger_kind.dart';
 import 'record.dart';
 import 'stream_policy.dart';
@@ -81,8 +82,17 @@ final class Handler {
     StringSink? sink,
     this.onSinkError,
     Map<String, Object?> zoneAttrs = const {},
+    this.colorPolicy,
+    Map<String, String>? colorEnvironment,
+    Iterable<String> machineConsumerEnvironmentKeys = const [],
   }) : sink = sink ?? stdout,
        kinds = Set.unmodifiable(kinds),
+       colorEnvironment = colorEnvironment == null
+           ? null
+           : Map.unmodifiable(colorEnvironment),
+       machineConsumerEnvironmentKeys = List.unmodifiable(
+         machineConsumerEnvironmentKeys,
+       ),
        _zoneAttrs = Map.unmodifiable(zoneAttrs) {
     if (this.kinds.isEmpty) {
       throw ArgumentError.value(kinds, 'kinds', 'must not be empty');
@@ -100,6 +110,15 @@ final class Handler {
 
   /// The primary stream — stdout unless configured otherwise.
   final StringSink sink;
+
+  /// Explicit color policy overriding target detection for every sink.
+  final ColorPolicy? colorPolicy;
+
+  /// Environment used when detecting [ColorPolicy] for a target.
+  final Map<String, String>? colorEnvironment;
+
+  /// Additional environment variables treated as machine-consumer markers.
+  final List<String> machineConsumerEnvironmentKeys;
 
   /// Observes sink write failures; see [SinkErrorHandler].
   final SinkErrorHandler? onSinkError;
@@ -130,8 +149,26 @@ final class Handler {
     final effective = _mergeZoneAttrs(record);
     final target = policy.resolve(effective, primary: sink);
     try {
+      final sinkColorPolicy = target is AnsiSink ? target.policy : null;
+      final effectiveColorPolicy =
+          ColorPolicy.zoneOverride ??
+          colorPolicy ??
+          sinkColorPolicy ??
+          ColorPolicy.detectForSink(
+            target,
+            environment: colorEnvironment,
+            machineConsumerEnvironmentKeys: machineConsumerEnvironmentKeys,
+          );
+      final formatted = ColorPolicy.run(
+        effectiveColorPolicy,
+        () => format(effective),
+      );
       target
-        ..write(format(effective))
+        ..write(
+          effectiveColorPolicy.enabled
+              ? formatted
+              : stripAnsiStyling(formatted),
+        )
         ..write('\n');
       if (target is RecordAwareSink) target.afterWrite(effective);
     } catch (e, st) {

@@ -32,6 +32,16 @@ The function inside a Handler that serializes a Record to a String in a specific
 **StreamPolicy**:
 The rule that decides whether a Record goes to stdout or stderr. Defaults to level-based routing (warning+ → stderr) with configurable threshold and overrides.
 
+**Machine consumer**:
+A non-interactive consumer of log output, such as an AI coding agent, CI system, pipe, file, daemon, or another program. Distinct from a human reading a terminal.
+_Avoid_: agent (unqualified)
+
+**Output audience**:
+The expected consumer of rendered output: a human terminal reader or a Machine consumer. Independent of Terminal capability.
+
+**Terminal capability**:
+The degree to which an output target can render terminal control sequences such as ANSI styling. Independent of Output audience.
+
 **Theme**:
 A typed bundle of ANSI styles over fixed slots (level badge, timestamp, key, value, message), applied by the text formatter.
 _Avoid_: color scheme, palette

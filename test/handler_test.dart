@@ -41,6 +41,16 @@ class FakeSink implements StringSink {
   }
 }
 
+class TerminalFakeSink extends FakeSink implements TerminalCapabilities {
+  TerminalFakeSink({this.isTerminal = true, this.supportsAnsiEscapes = true});
+
+  @override
+  final bool isTerminal;
+
+  @override
+  final bool supportsAnsiEscapes;
+}
+
 Record rec(
   Level level, {
   String message = 'msg',
@@ -70,6 +80,56 @@ void main() {
 
       expect(out.output, 'INFO: hello\n');
       expect(err.output, isEmpty);
+    });
+
+    test('applies per-target color policy while formatting', () {
+      final terminal = TerminalFakeSink();
+      final plain = FakeSink();
+      final h = Handler(
+        format: (r) => const Style(fg: Color.ansi(1)).apply('colored'),
+        policy: StreamPolicy.custom(
+          (r) => r.level == Level.info ? terminal : plain,
+        ),
+        sink: plain,
+        colorEnvironment: const {},
+      );
+
+      h.handle(rec(Level.info));
+      h.handle(rec(Level.error));
+
+      expect(terminal.output, '\x1b[31mcolored\x1b[0m\n');
+      expect(plain.output, 'colored\n');
+    });
+
+    test('AnsiSink policy remains authoritative for its target', () {
+      final buffer = StringBuffer();
+      final ansi = AnsiSink(
+        buffer,
+        policy: const ColorPolicy(forceColor: true),
+      );
+      final h = Handler(
+        format: (r) => const Style(fg: Color.ansi(1)).apply('colored'),
+        sink: ansi,
+        colorEnvironment: const {},
+      );
+
+      h.handle(rec(Level.info));
+
+      expect(buffer.toString(), '\x1b[31mcolored\x1b[0m\n');
+    });
+
+    test('machine consumer detection applies even to terminal targets', () {
+      final terminal = TerminalFakeSink();
+      final h = Handler(
+        format: (r) => const Style(fg: Color.ansi(1)).apply('colored'),
+        sink: terminal,
+        colorEnvironment: const {'MY_AGENT': '1'},
+        machineConsumerEnvironmentKeys: const ['MY_AGENT'],
+      );
+
+      h.handle(rec(Level.info));
+
+      expect(terminal.output, 'colored\n');
     });
 
     test('defaults sink to stdout', () {
