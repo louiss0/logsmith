@@ -37,6 +37,7 @@ Skills to consult per ticket: `grilling` + `domain-modeling` for grilling ticket
 - 2026-12-01 — `FileLogger` uses unnamed JSON Lines plus `.text()`, `.logfmt()`, `.yaml()`, `.toml()`, and `.mace()` constructors; format-aware valid file framing; shared logical schema; fully plain output; strict size and configurable time rotation through `FileRotation`; durability-over-throughput flushing; `FileErrorHandler` reporting; and explicit `flush`/`close` lifecycle. [05-decide-file-logger-behavior.md](issues/05-decide-file-logger-behavior.md)
 - 2026-12-01 — v2 extensibility uses controlled `Logger` inheritance, ordered `CompositeLogger` fan-out, bounded drop-oldest `AsyncLogger` delivery, and `CallbackLogger` custom output; `Record` and serialization utilities remain public while Handler/sinks/StreamPolicy become internal. [06-decide-extensibility-composition.md](issues/06-decide-extensibility-composition.md)
 - 2026-12-01 — v2 makes a clean major-version break: no v1 pipeline API remains exported; `logsmith.dart` is the primary API and `serialization.dart` the advanced serialization seam; compatibility is API semver plus stable-additive machine schema; migration requires a structured changelog and exhaustive task-oriented guide mapping every removed export. [07-decide-v2-migration-public-api.md](issues/07-decide-v2-migration-public-api.md)
+- 2026-12-01 — The v2 decision spec is assembled at [spec.md](spec.md), compiling shared interface, use-case logger behavior, extensibility/composition, public API, migration mapping, documentation impact, and implementation test requirements; `SilentLogger` is the minimal validating null-object logger. [08-assemble-use-case-logger-spec.md](issues/08-assemble-use-case-logger-spec.md)
 
 ## Not yet specified
 
@@ -44,7 +45,6 @@ Skills to consult per ticket: `grilling` + `domain-modeling` for grilling ticket
 - Whether `Emitter`, sinks, or color policy remain public extension utilities, become implementation details, or are split into separate API layers.
 - Whether composition/fan-out is a first-class logger, a wrapper, or an advanced custom-implementation concern.
 - How asynchronous delivery should be exposed, if at all, in the use-case-oriented API.
-- The exact shape and location of the v2 decision spec and migration guide.
 
 ## Out of scope
 

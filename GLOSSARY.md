@@ -38,6 +38,9 @@ A logger wrapper that moves delivery off the logging call path through a bounded
 **Callback logger**:
 A custom-output logger that delivers each Record to user-supplied callback code.
 
+**Silent logger**:
+A null-object logger that accepts and validates events without producing output.
+
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
 
