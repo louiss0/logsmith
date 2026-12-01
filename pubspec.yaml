@@ -11,6 +11,4 @@ dependencies:
 dev_dependencies:
   lints: ^6.0.0
   yaml: ^3.1.4
-  # conformance oracle for native parse-back validation
-  mace_dart: 2.0.1
   test: ^1.25.6

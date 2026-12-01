@@ -26,6 +26,7 @@ jobs:
         run: dart pub get
 
       - name: Check formatting
+        if: ${{ matrix.dart == 'stable' }}
         run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze
@@ -33,6 +34,13 @@ jobs:
 
       - name: Test
         run: dart test
+
+      - name: Validate native Mace conformance
+        if: ${{ matrix.dart == 'stable' }}
+        working-directory: tool/mace_conformance
+        run: |
+          dart pub get
+          dart test
 
       - name: Validate package publication
         run: dart pub publish --dry-run
