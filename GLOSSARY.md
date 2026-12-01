@@ -5,14 +5,17 @@ A Dart structured-logging library inspired by Go's `log/slog` and `charmbracelet
 ## Language
 
 **Record**:
-A single log event: level, message, timestamp, and a set of typed attributes. Created by a logger, consumed by handlers.
+A single log event: level, message, timestamp, typed attributes, and optional metadata. Created when a logger accepts an event.
 
 **Attr**:
-A string-keyed, closed-set value attached to a Record through the attrs map. Not a public wrapper type.
+A string-keyed, closed-set value attached to a Record through the attrs map. Null is an explicit structured value distinct from absence. Not a public wrapper type.
 _Avoid_: field, tag, property
 
 **Logger**:
-The call-site object that creates Records. Comes in three kinds chosen at construction: single-line, multiline, and boxed.
+The call-site object through which application code emits structured log events. Use-case loggers provide concrete behavior; rendering shape, output format, destination, and delivery are configuration concerns rather than user-assembled pipeline stages.
+
+**Use-case logger**:
+A logger shaped around an output use case — terminal, machine, file, or silent — rather than around low-level pipeline assembly.
 
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
