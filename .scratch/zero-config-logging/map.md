@@ -40,3 +40,8 @@ Skills to consult per ticket: `grilling` + `domain-modeling` for grilling ticket
 - Re-architecting the core Logger/Handler/Emitter pipeline.
 - Changing the adaptive-text probing behavior or making OSC-11 probing the default.
 - Flutter support, network sinks, aggregation integrations, and other work already ruled out of logsmith v1.
+- [Decide zero-config constructor semantics](issues/02-decide-zero-config-constructor-semantics.md): superseded when the destination was redrawn as a v2 use-case-oriented logger redesign.
+- [Prototype Logger-level format selection](issues/03-prototype-logger-format-surface.md): superseded; format selection will be reconsidered per use-case logger rather than as one Logger-level parameter.
+- [Decide convenience lowering and conflict rules](issues/04-decide-convenience-lowering-and-conflicts.md): superseded because Handler is now intended to become internal machinery rather than a user-facing constructor concern.
+- [Decide the v1.1 compatibility and migration contract](issues/05-decide-v1-1-compatibility-migration.md): superseded because the redesigned effort is explicitly v2, not v1.1.
+- [Assemble the zero-config logging API spec](issues/06-assemble-zero-config-api-spec.md): superseded by the fresh use-case-logger map.

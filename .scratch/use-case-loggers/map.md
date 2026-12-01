@@ -1,0 +1,46 @@
+# use-case-loggers — Wayfinder Map
+
+Label: wayfinder:map
+
+## Destination
+
+A decision spec for logsmith v2's use-case-oriented logging API: a small shared `Logger` interface with terminal, machine/stream, file, and silent logger implementations, method-first call sites, internal output machinery, and migration guidance. This map resolves decisions, not implementation.
+
+## Notes
+
+Domain: Dart package; v1.0.0 is tagged, and this effort is explicitly a **v2 redesign** rather than a minor-compatible v1.1 change.
+
+Prior context: [architecture explainer](../zero-config-logging/architecture-explainer.md), [zero-config constructor prototype](../zero-config-logging/prototype/constructor_shapes/README.md), and the retired [zero-config-logging map](../zero-config-logging/map.md).
+
+Settled at charting time (2026-12-01 grilling rounds):
+
+- Remove the package-owned `defaultLogger` and the top-level `info(...)`-style API; users create or receive loggers and call methods such as `log.info(...)`.
+- The first-class use cases are terminal, machine/stream, file, and silent logging.
+- These use cases are represented as separate classes over a shared `Logger` interface.
+- `TerminalLogger` owns the visual rendering-kind constructors: `.singleLine()`, `.multiline()`, and `.boxed()`.
+- Machine/stream logging means structured stdout/stderr for machine consumers; its initial format set is JSON plus logfmt.
+- `FileLogger` exists and allows configurable format rather than being fixed to one output format.
+- `Handler` becomes internal machinery rather than part of the public user-facing API.
+- Direct v2 migration guidance is preferred over a transitional v1.1 deprecation release.
+- Structured data belongs to `Record`; logger kind is physical rendering shape; output format and delivery are separate concerns.
+
+Skills to consult per ticket: `grilling` + `domain-modeling` for grilling tickets, `prototype` for prototype tickets. Use `codebase-design` vocabulary when comparing interface depth and seam placement.
+
+## Decisions so far
+
+<!-- one line per closed ticket: gist + link -->
+
+## Not yet specified
+
+- Exact public names for the machine/stream logger and any less-common logger implementations.
+- Whether `Emitter`, `Record`, sinks, themes, or color policy remain public extension utilities, become implementation details, or are split into separate API layers.
+- Whether composition/fan-out is a first-class logger, a wrapper, or an advanced custom-implementation concern.
+- How asynchronous delivery should be exposed, if at all, in the use-case-oriented API.
+- The exact shape and location of the v2 decision spec and migration guide.
+
+## Out of scope
+
+- Implementing the v2 API; implementation is a later effort after this decision spec exists.
+- Keeping or redesigning a package-owned global logger; removal is already settled.
+- Public Handler constructor ergonomics; Handler is intended to become internal machinery.
+- Flutter support, network sinks, aggregation integrations, and other work already ruled out of logsmith v1.
