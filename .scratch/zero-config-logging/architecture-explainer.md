@@ -211,7 +211,7 @@ It is responsible for questions like:
 
 In simplified form:
 
-```text
+```shell
 Handler: Record → formatted string → selected sink
 ```
 
@@ -219,7 +219,7 @@ The Handler exists because output behavior varies independently from the event i
 
 A single event may need different treatment in different contexts:
 
-```text
+```shell
 same Record
   ├─ pretty text for the terminal
   ├─ compact JSON for an audit file
