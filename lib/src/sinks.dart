@@ -296,7 +296,7 @@ final class RotatingFileSink implements RecordAwareSink {
 /// final log = Logger.singleLine(handlers: [async.handler]);
 /// ```
 final class AsyncHandler {
-  /// Wraps [inner] with a bounded queue of [capacity] records.
+  /// Wraps the inner handler with a bounded queue of [capacity] records.
   AsyncHandler(
     this._inner, {
     int capacity = 1024,

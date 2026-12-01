@@ -18,7 +18,7 @@ logsmith is terminal-first but format-aware: one immutable `Record` model can re
 
 ## Getting started
 
-Add the package:
+Requires Dart 3.13.2 or later. Add the package:
 
 ```sh
 dart pub add logsmith
@@ -158,7 +158,7 @@ Run the API tour:
 dart run example/logsmith_example.dart
 ```
 
-Generate and browse the theme/format showcase:
+In a source checkout, generate and browse the theme/format showcase:
 
 ```sh
 dart run example/showcase.dart
@@ -167,7 +167,7 @@ dart run example/view_showcase.dart
 
 ## Project status
 
-This package is pre-release. The v1 behavior is specified in `docs/spec-v1.md`; color-policy decisions are documented in `docs/adr/0001-machine-consumer-color-detection.md`.
+logsmith 1.0.0 is the first stable release. The v1 behavior contract is specified in [`docs/spec-v1.md`](https://github.com/louiss0/logsmith/blob/main/docs/spec-v1.md); color-policy decisions are documented in [`docs/adr/0001-machine-consumer-color-detection.md`](https://github.com/louiss0/logsmith/blob/main/docs/adr/0001-machine-consumer-color-detection.md).
 
 ## License
 

@@ -1,1 +1,7 @@
 docs/
+AGENTS.md
+CLAUDE.md
+GLOSSARY.md
+analysis_options.yaml
+example/prototype_border_themes.dart
+example/showcase/generated/

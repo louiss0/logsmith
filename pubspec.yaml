@@ -2,6 +2,13 @@ name: logsmith
 description: A declarative structured-logging library — typed attrs, themed output, six formats (text, JSON, YAML, TOML, Mace, logfmt), and categorical stdout/stderr routing.
 version: 1.0.0
 repository: https://github.com/louiss0/logsmith
+issue_tracker: https://github.com/louiss0/logsmith/issues
+topics:
+  - logging
+  - structured-logging
+  - terminal
+  - ansi
+  - cli
 
 environment:
   sdk: ^3.13.2
