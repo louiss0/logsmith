@@ -1,6 +1,6 @@
 # Throwaway prototype: use-case logger API sketches
 
-**Status:** throwaway design evidence, not production API.
+**Status:** resolved throwaway design evidence, not production API.
 
 Question: what should v2 call sites look like for `TerminalLogger`, a machine/stream logger, `FileLogger`, and `SilentLogger` over a shared `Logger` interface?
 
@@ -149,7 +149,7 @@ final quiet = SilentLogger(name: 'disabled');
 
 ## Naming question: what is the machine/stream logger called?
 
-The prototype uses `MachineLogger` as a working title, but this is unresolved.
+The prototype used `MachineLogger` as a working title, and the prototype review selected it as the public name.
 
 | Candidate | Reads as | Problem |
 | --- | --- | --- |
@@ -171,10 +171,10 @@ The glossary already has **Machine consumer** as a domain term, so `MachineLogge
 - Enum/config types are useful for advanced file behavior but feel heavy for the first simple call.
 - The hybrid shape is the best current candidate because it optimizes the common call while leaving advanced configuration somewhere coherent.
 
-## Questions this prototype is meant to help answer
+## Questions this prototype answered
 
-1. Is the hybrid shape acceptable, or should the API prefer strict uniformity?
-2. Should machine logging default silently to JSON Lines, or should the constructor name say `json`/`jsonLines` explicitly?
-3. Is `MachineLogger` an acceptable public name, or should the next ticket choose another term?
-4. Should file formats beyond JSON Lines and logfmt be first-class in v2, or advanced configuration?
-5. Does `SilentLogger` need any visible configuration beyond `name`?
+1. **Hybrid shape:** yes. The API should favor ergonomic common cases over strict constructor uniformity.
+2. **Machine default:** hidden. `MachineLogger(...)` means JSON Lines output; `.logfmt(...)` is the explicit common alternative.
+3. **Machine name:** `MachineLogger` is the selected public name.
+4. **File formats:** `FileLogger` should expose configuration for all current v1 formats, while JSON Lines remains its sensible default. Format-specific representation details remain downstream design work.
+5. **Silent configuration:** unresolved. The sketches only demonstrated `SilentLogger(name:)`; no deeper configuration was selected or rejected.
