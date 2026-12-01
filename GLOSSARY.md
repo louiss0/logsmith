@@ -20,6 +20,9 @@ A logger shaped around an output use case — terminal, machine, file, or silent
 **Terminal logger**:
 A use-case logger that emits human-oriented terminal text. Terminal capability affects styling and presentation, not the output format.
 
+**Machine logger**:
+A use-case logger that emits structured output for machine consumers. Its format is explicit and independent of terminal capability or machine-consumer detection.
+
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
 
