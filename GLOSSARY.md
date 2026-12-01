@@ -23,6 +23,12 @@ A use-case logger that emits human-oriented terminal text. Terminal capability a
 **Machine logger**:
 A use-case logger that emits structured output for machine consumers. Its format is explicit and independent of terminal capability or machine-consumer detection.
 
+**File logger**:
+A use-case logger that writes log events to a file artifact using format-aware event framing.
+
+**File rotation**:
+The replacement of an active log file with a fresh file according to size or time limits, while retaining a bounded set of backup files.
+
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
 
