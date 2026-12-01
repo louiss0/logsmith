@@ -26,9 +26,10 @@ Skills to consult per ticket: `grilling` + `domain-modeling` for grilling ticket
 
 <!-- one line per closed ticket: gist + link -->
 
+- [Prototype zero-config constructor shapes](issues/01-prototype-zero-config-constructor-shapes.md): constructor separation is the preferred ideal end-state; nullable handlers are the acceptable v1.1 compatibility fallback; `Logger.silent()` is the readable silence spelling. Prototype: [constructor shape comparison](prototype/constructor_shapes/README.md), commit `983cedc`.
+
 ## Not yet specified
 
-- Exact Dart type-system mechanics for distinguishing omitted handlers from deliberate silence while preserving ergonomic explicit-handler injection.
 - Whether built-in format selection is a fixed choice only or carries typed per-format options before users drop down to `Handler`.
 - How `defaultLogger`, the top-level functions, examples, and the README quick start should converge once zero-config construction exists.
 - The precise shape of the decision spec: design-doc section, v1.1 spec amendment, or replacement API-reference chapter.
