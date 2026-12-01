@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] v2 Logger uses controlled inheritance and exposes only the shared primitive interface plus name.
