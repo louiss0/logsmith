@@ -185,11 +185,27 @@ int _terminalWidth(String text) {
 
 /// The terminal renderer. Scalar conversion is shared with structured emitters.
 class TextRecordEncoder {
-  TextRecordEncoder({Theme? theme, this.maxValueLength})
-    : theme = theme ?? Themes.catppuccinMocha {
-    final limit = maxValueLength;
-    if (limit != null && limit < 1) {
-      throw ArgumentError.value(limit, 'maxValueLength', 'must be positive');
+  TextRecordEncoder({
+    Theme? theme,
+    this.maxValueLength,
+    this.maxMessageLength,
+    this.borderTheme,
+  }) : theme = theme ?? Themes.catppuccinMocha {
+    final valueLimit = maxValueLength;
+    if (valueLimit != null && valueLimit < 1) {
+      throw ArgumentError.value(
+        valueLimit,
+        'maxValueLength',
+        'must be positive',
+      );
+    }
+    final messageLimit = maxMessageLength;
+    if (messageLimit != null && messageLimit < 1) {
+      throw ArgumentError.value(
+        messageLimit,
+        'maxMessageLength',
+        'must be positive',
+      );
     }
   }
 
@@ -199,6 +215,13 @@ class TextRecordEncoder {
   /// marker. Null disables truncation. Machine-readable formats never
   /// truncate values.
   final int? maxValueLength;
+
+  /// Maximum message width in terminal cells, including the ellipsis marker.
+  /// Null disables message truncation.
+  final int? maxMessageLength;
+
+  /// Explicit frame glyph configuration overriding [Theme.borderTheme].
+  final BorderTheme? borderTheme;
   static const supportedKinds = LoggerKinds.all;
 
   String encode(Record record) {
@@ -213,9 +236,17 @@ class TextRecordEncoder {
               ? r'\n'
               : '\n${theme.continuation.fallback(theme.muted).apply('  │ ')}',
         );
-    final parts = <String>[
-      lines(record.message, theme.message.fallback(theme.emphasized)),
-    ];
+    final clippedMessage = maxMessageLength == null
+        ? (text: record.message, truncated: false)
+        : _truncateTerminalWidth(record.message, maxMessageLength!);
+    var renderedMessage = lines(
+      clippedMessage.text,
+      theme.message.fallback(theme.emphasized),
+    );
+    if (clippedMessage.truncated) {
+      renderedMessage += theme.ellipsis.fallback(theme.muted).apply('…');
+    }
+    final parts = <String>[renderedMessage];
     final equals = theme.separator.fallback(theme.muted).apply('=');
     String value(Object? v, String key) {
       if (v is Map && v.isNotEmpty) {
@@ -332,7 +363,7 @@ class TextRecordEncoder {
           : '\n${theme.continuation.fallback(theme.muted).apply('  │ ')}',
     );
     if (record.kind == LoggerKind.boxed) {
-      return renderFrame(record, body, theme: theme);
+      return renderFrame(record, body, theme: theme, borderTheme: borderTheme);
     }
     return '${textHeading(record, theme)} $body';
   }
@@ -358,9 +389,14 @@ String textHeading(Record record, Theme theme) {
 }
 
 /// Full frame with an ANSI-aware width and the border theme's eight glyphs.
-String renderFrame(Record record, String body, {Theme? theme}) {
+String renderFrame(
+  Record record,
+  String body, {
+  Theme? theme,
+  BorderTheme? borderTheme,
+}) {
   final t = theme ?? Themes.catppuccinMocha;
-  final border = t.borderTheme;
+  final border = borderTheme ?? t.borderTheme;
   final style = t.borderFor(record.level);
   final heading = ' ${textHeading(record, t)} ';
   int width(String s) => _terminalWidth(s);
