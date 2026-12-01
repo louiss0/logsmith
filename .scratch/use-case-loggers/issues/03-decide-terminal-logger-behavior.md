@@ -1,7 +1,7 @@
 # Decide TerminalLogger behavior
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 02
 
 ## Question

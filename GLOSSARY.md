@@ -17,6 +17,9 @@ The call-site object through which application code emits structured log events.
 **Use-case logger**:
 A logger shaped around an output use case — terminal, machine, file, or silent — rather than around low-level pipeline assembly.
 
+**Terminal logger**:
+A use-case logger that emits human-oriented terminal text. Terminal capability affects styling and presentation, not the output format.
+
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
 
