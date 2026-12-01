@@ -1,7 +1,7 @@
 # Decide zero-config constructor semantics
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 01
 
 ## Question
