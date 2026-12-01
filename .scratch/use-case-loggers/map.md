@@ -32,11 +32,12 @@ Skills to consult per ticket: `grilling` + `domain-modeling` for grilling ticket
 
 - 2026-12-01 — Use-case API sketches resolve in favor of a hybrid constructor shape: terminal visual kinds as named constructors, `MachineLogger(...)` with a hidden JSON Lines default, `MachineLogger.logfmt(...)` as the common alternative, and `FileLogger` defaulting to JSON Lines while configurably supporting all current v1 formats. [01-prototype-use-case-api-sketches.md](issues/01-prototype-use-case-api-sketches.md)
 - 2026-12-01 — The shared v2 `Logger` is an abstract base class with `String? name`, raw abstract `log`, immutable `withAttrs`, package extension methods for all seven levels, controlled custom inheritance, boundary-time attr validation/snapshotting, non-propagating output failures, and `Record` as public domain data outside the logging interface. [02-decide-shared-logger-interface.md](issues/02-decide-shared-logger-interface.md)
+- 2026-12-01 — `TerminalLogger` is always human-oriented text, with `.singleLine()`, `.multiline()`, and `.boxed()` constructors; adaptive theme probing is default but statically controllable, color uses a small mode enum, stderr routing uses a threshold, single-line message/value widths default to 120 cells while multiline/boxed default unlimited, and the advanced theme system remains public without exposing Handler/StreamPolicy/ColorPolicy constructor machinery. [03-decide-terminal-logger-behavior.md](issues/03-decide-terminal-logger-behavior.md)
 
 ## Not yet specified
 
 - Exact public names for any less-common logger implementations.
-- Whether `Emitter`, sinks, themes, or color policy remain public extension utilities, become implementation details, or are split into separate API layers.
+- Whether `Emitter`, sinks, or color policy remain public extension utilities, become implementation details, or are split into separate API layers.
 - Whether composition/fan-out is a first-class logger, a wrapper, or an advanced custom-implementation concern.
 - How asynchronous delivery should be exposed, if at all, in the use-case-oriented API.
 - The exact shape and location of the v2 decision spec and migration guide.
