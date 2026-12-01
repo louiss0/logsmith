@@ -246,9 +246,10 @@ void main() {
         ),
       );
       final body = text.split('\n')[1];
-      return RegExp(
-        '${RegExp.escape(message)}( +)\\|',
-      ).firstMatch(body)!.group(1)!.length;
+      return RegExp('${RegExp.escape(message)}( +)\\|')
+          .firstMatch(body)!
+          .group(1)!
+          .length;
     }
 
     // Both strings occupy four terminal cells: `\u4f60\u597d` is two

@@ -140,7 +140,7 @@ Each entry emits one Mace-syntax output record — bare `{ key: value }` literal
 
 Emitter implementers: `.scratch/logsmith/research/mace-emitter-syntax.md` holds the full emission grammar, worked examples, the key-sanitization algorithm, and open questions; the Go codec's encoder (`github.com/louiss0/mace`, `codec/pkg.go` + `internal/processor`) is the reference implementation.
 
-**Conformance oracle**: `mace_dart` (pub.dev, official FFI bindings — `transform(source)` evaluates Mace to Dart values). It is evaluation-only (no encoder), so it can't emit for us — but conformance tests should feed emitted Mace records through `transform()` to prove parse-back conformance. Caveats: requires a staged native lib (`bin/<target>/`), no musl/windows-arm64, `dart compile exe` unsupported, and a newer Dart SDK than logsmith itself. It therefore lives in the isolated `tool/mace_conformance` harness rather than the package's dev dependencies; logsmith's emitter stays pure Dart so no runtime dep lands on users.
+**Conformance oracle**: `mace_dart` (pub.dev, official FFI bindings — `transform(source)` evaluates Mace to Dart values). It is evaluation-only (no encoder), so it can't emit for us — but dev tests should feed every emitted Mace record through `transform()` to prove parse-back conformance. Caveats: requires a staged native lib (`bin/<target>/`), no musl/windows-arm64, `dart compile exe` unsupported — keep it a dev-dependency only; logsmith's emitter stays pure Dart so no runtime dep lands on users.
 
 ## 4. `StreamPolicy` — the stdout/stderr rule
 
@@ -191,7 +191,7 @@ const class Theme { /* ~20 Style slots below */ }
 
 ## 7. Testing & performance (spec-level)
 
-- Golden-file tests per format per kind (six formats × two kinds), plus parse-back conformance: YAML/TOML output re-parses with real parsers, **Mace output validates through `mace_dart.transform()`** in the isolated `tool/mace_conformance` harness (native lib, platform- and SDK-limited); theme output tested with ANSI-stripped golden + style-position assertions
+- Golden-file tests per format per kind (six formats × two kinds), plus parse-back conformance: YAML/TOML output re-parses with real parsers, **Mace output validates through `mace_dart.transform()`** (dev-dep only — native lib, platform-limited); theme output tested with ANSI-stripped golden + style-position assertions
 - Performance note for the spec's own honesty: v1 targets "no pathological allocation" — buffering writers, lazy message evaluation considered but not mandated; hard numeric targets are implementation-phase work
 
 ## 8. Future work (explicitly deferred)

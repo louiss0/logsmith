@@ -72,9 +72,8 @@ class JsonRecordEncoder {
     if (width != null && width < 0) {
       throw ArgumentError.value(width, 'indent', 'must be nonnegative');
     }
-    return JsonEncoder.withIndent(
-      width == null ? null : ' ' * width,
-    ).convert(recordToValueTree(record));
+    return JsonEncoder.withIndent(width == null ? null : ' ' * width)
+        .convert(recordToValueTree(record));
   }
 }
 

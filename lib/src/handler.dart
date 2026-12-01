@@ -116,9 +116,8 @@ final class Handler {
     required this.colorPolicy,
     required Map<String, String>? colorEnvironment,
     required Iterable<String> machineConsumerEnvironmentKeys,
-    required _AdaptiveTextController? adaptive,
-  }) : _adaptive = adaptive,
-       sink = sink ?? stdout,
+    required this._adaptive,
+  }) : sink = sink ?? stdout,
        kinds = Set.unmodifiable(kinds),
        colorEnvironment = colorEnvironment == null
            ? null

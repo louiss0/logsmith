@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:logsmith/logsmith.dart';
+import 'package:mace_dart/mace_dart.dart' as mace;
 import 'package:test/test.dart';
 
 import '../example/showcase/generate.dart';
+import '../example/showcase/samples.dart';
 
 void main() {
   test(
@@ -36,4 +39,9 @@ void main() {
       }
     },
   );
+
+  test('the Mace showcase data remains native-parseable', () async {
+    final expected = jsonDecode(emitter.json(sample()));
+    expect(await mace.transform(emitter.mace(sample())), expected);
+  });
 }

@@ -5,19 +5,7 @@ import 'package:logsmith/logsmith.dart';
 import 'package:mace_dart/mace_dart.dart' as mace;
 import 'package:test/test.dart';
 
-Record maceSample(LoggerKind kind) => Record(
-  time: DateTime.utc(2026),
-  level: Level.warning,
-  message: 'retrying upstream',
-  name: 'svc',
-  attrs: {
-    'attempt': 3,
-    'backoff_ms': 250.0,
-    'err': {'kind': 'io', 'detail': 'connection reset'},
-    'tags': ['http', 'upstream'],
-  },
-  kind: kind,
-);
+import 'mace_test.dart' show maceSample;
 
 void main() {
   const emitter = Emitter();
@@ -48,9 +36,8 @@ void main() {
 
   for (final name in ['singleLine', 'multiline', 'boxed', 'hazards']) {
     test('native Mace validates $name golden', () async {
-      final source = await File(
-        '../../test/goldens/mace_$name.golden',
-      ).readAsString();
+      final source = await File('test/goldens/mace_$name.golden')
+          .readAsString();
       final value = await mace.transform(source);
       expect(value, contains('message'));
     });

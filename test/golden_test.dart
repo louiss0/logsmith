@@ -123,7 +123,7 @@ void main() {
   }
 
   // This is a syntax regression fixture; native parse-back conformance lives
-  // in tool/mace_conformance/test/mace_conformance_test.dart.
+  // in mace_conformance_test.dart.
   test('Mace hazardous values fixture', () {
     golden(
       'mace_hazards',

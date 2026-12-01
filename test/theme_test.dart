@@ -46,9 +46,8 @@ void main() {
     );
     expect(const Style(bold: true).apply('', policy: policy), '');
     expect(
-      const Style(
-        bold: true,
-      ).apply('\x1b[31mx\x1b[0m', policy: const ColorPolicy(noColor: true)),
+      const Style(bold: true)
+          .apply('\x1b[31mx\x1b[0m', policy: const ColorPolicy(noColor: true)),
       'x',
     );
   });

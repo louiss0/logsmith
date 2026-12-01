@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        dart: ['3.8.0', stable]
+        dart: ['3.13.2', stable]
 
     steps:
       - uses: actions/checkout@v4
@@ -34,13 +34,6 @@ jobs:
 
       - name: Test
         run: dart test
-
-      - name: Validate native Mace conformance
-        if: ${{ matrix.dart == 'stable' }}
-        working-directory: tool/mace_conformance
-        run: |
-          dart pub get
-          dart test
 
       - name: Validate package publication
         run: dart pub publish --dry-run
