@@ -1,7 +1,7 @@
 # Prototype use-case logger API sketches
 
 Type: prototype
-Status: open
+Status: claimed
 Blocked by: none
 
 ## Question
