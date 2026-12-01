@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] All three terminal rendering constructors emit the specified text shapes through stdout/stderr.
