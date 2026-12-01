@@ -29,6 +29,15 @@ A use-case logger that writes log events to a file artifact using format-aware e
 **File rotation**:
 The replacement of an active log file with a fresh file according to size or time limits, while retaining a bounded set of backup files.
 
+**Composite logger**:
+A logger that forwards each event to multiple child loggers in order.
+
+**Async logger**:
+A logger wrapper that moves delivery off the logging call path through a bounded queue.
+
+**Callback logger**:
+A custom-output logger that delivers each Record to user-supplied callback code.
+
 **Single-line logger**:
 A logger kind whose Records always render on exactly one line; embedded newlines are escaped.
 
