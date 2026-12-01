@@ -1,0 +1,33 @@
+# use-case-loggers-v2-implementation — Wayfinder Map
+
+Label: wayfinder:map
+
+## Destination
+
+Implement the v2 use-case-oriented logging API specified in `../use-case-loggers/spec.md`. Work uses expand–contract: build v2 beside the unchanged v1 API, implement each vertical slice, then contract the primary public API to v2 and remove or hide the v1 pipeline.
+
+## Key implementation decision
+
+v2 `Record` drops the v1 rendering-kind field. Visual rendering kind is `TerminalLogger` configuration, not event data.
+
+## Tickets
+
+- [01 — Expand the v2 core beside v1](issues/01-expand-v2-core.md)
+- [02 — Implement core TerminalLogger output](issues/02-terminal-core-output.md)
+- [03 — Implement TerminalLogger theme and color adaptation](issues/03-terminal-theme-color-adaptation.md)
+- [04 — Implement MachineLogger JSON output](issues/04-machine-json-output.md)
+- [05 — Implement MachineLogger logfmt output](issues/05-machine-logfmt-output.md)
+- [06 — Implement core FileLogger JSON lifecycle](issues/06-file-json-lifecycle.md)
+- [07 — Implement FileLogger text and logfmt formats](issues/07-file-text-logfmt.md)
+- [08 — Implement FileLogger YAML, TOML, and Mace formats](issues/08-file-document-formats.md)
+- [09 — Implement strict size-based file rotation](issues/09-file-size-rotation.md)
+- [10 — Implement time-based file rotation](issues/10-file-time-rotation.md)
+- [11 — Implement SilentLogger, CallbackLogger, and CompositeLogger](issues/11-silent-callback-composite.md)
+- [12 — Implement AsyncLogger](issues/12-async-logger.md)
+- [13 — Publish the advanced serialization import](issues/13-advanced-serialization-import.md)
+- [14 — Contract to the v2 public API](issues/14-contract-v2-public-api.md)
+- [15 — Write migration guide, changelog, and user documentation](issues/15-migration-user-documentation.md)
+
+## Decisions so far
+
+No implementation tickets are resolved yet.

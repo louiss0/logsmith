@@ -94,6 +94,7 @@ External subclasses must be `base`, `final`, or `sealed`. Concrete implementatio
 - Output/sink failures must not escape `log`; invalid arguments and lifecycle misuse may throw programmer errors.
 - `void log` means the event was accepted, not necessarily durably flushed.
 - `Record` remains public structured domain data but is not part of the `Logger` method interface.
+- v2 `Record` does not carry rendering kind. Visual rendering kind is `TerminalLogger` configuration, not event data.
 - `Logger` does not expose Handler, Emitter, StreamPolicy, sinks, format machinery, delivery machinery, or capture configuration as interface members.
 
 ## 4. TerminalLogger
