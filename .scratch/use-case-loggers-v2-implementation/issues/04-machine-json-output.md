@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] Default output is compact JSON Lines with one physical line per event.
