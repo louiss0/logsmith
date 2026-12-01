@@ -30,4 +30,4 @@ v2 `Record` drops the v1 rendering-kind field. Visual rendering kind is `Termina
 
 ## Decisions so far
 
-No implementation tickets are resolved yet.
+- [01 — Expand the v2 core beside v1](issues/01-expand-v2-core.md): the parallel v2 core now exists under `lib/src/v2/` with a temporary `lib/v2.dart` export, controlled-inheritance `Logger`, rendering-kind-free `Record`, shared immutable attr/metadata machinery, and unchanged v1 behavior.
