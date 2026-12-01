@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] Missing files are created eagerly while missing parent directories are not created.
