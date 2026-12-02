@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] FileLogger.text singleLine escapes embedded newlines and emits one physical line per event.
