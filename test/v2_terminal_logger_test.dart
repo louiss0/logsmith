@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:logsmith/logsmith.dart' show stripAnsi;
+import 'package:logsmith/logsmith.dart' show stripAnsi, TerminalCapabilities;
 import 'package:logsmith/src/v2/terminal_logger.dart';
 import 'package:logsmith/v2.dart';
 import 'package:test/test.dart';
@@ -25,14 +26,49 @@ final class RecordingSink implements StringSink {
   void writeln([Object? obj = '']) => writes.add('$obj\n');
 }
 
+final class TerminalRecordingSink extends RecordingSink
+    implements TerminalCapabilities {
+  @override
+  bool get isTerminal => true;
+
+  @override
+  bool get supportsAnsiEscapes => true;
+}
+
+const testDarkTheme = Theme(
+  name: 'test-dark',
+  variant: ThemeVariant.dark,
+  message: Style(fg: Color.ansi(1)),
+  emphasized: Style(),
+);
+const testLightTheme = Theme(
+  name: 'test-light',
+  variant: ThemeVariant.light,
+  message: Style(fg: Color.ansi(2)),
+  emphasized: Style(),
+);
+
+List<int> osc11(String rgb) {
+  final escape = String.fromCharCode(27);
+  final backslash = String.fromCharCode(92);
+  return utf8.encode('$escape]11;rgb:$rgb$escape$backslash');
+}
+
 ({RecordingSink stdout, RecordingSink stderr}) captureTerminalOutput(
-  void Function() body,
-) {
-  final stdout = RecordingSink();
-  final stderr = RecordingSink();
+  void Function() body, {
+  bool terminal = false,
+  Stream<List<int>>? probeInput,
+  Map<String, String>? colorEnvironment,
+  void Function(Object error, StackTrace stackTrace)? onSinkError,
+}) {
+  final stdout = terminal ? TerminalRecordingSink() : RecordingSink();
+  final stderr = terminal ? TerminalRecordingSink() : RecordingSink();
   runWithTerminalLoggerSinks(
     stdoutSink: stdout,
     stderrSink: stderr,
+    probeInput: probeInput,
+    colorEnvironment: colorEnvironment,
+    onSinkError: onSinkError,
     body: body,
   );
   return (stdout: stdout, stderr: stderr);
@@ -103,6 +139,378 @@ void main() {
       expect(lines.last, startsWith('+'));
       expect(lines.last, endsWith('+'));
       expect(lines.map((line) => line.length).toSet(), hasLength(1));
+    });
+  });
+
+  group('TerminalLogger theme modes', () {
+    setUp(resetTerminalLoggerProbeCacheForTesting);
+
+    test('static mode uses the exact theme and skips active probing', () async {
+      final input = StreamController<List<int>>();
+      late TerminalLogger logger;
+      final captured = captureTerminalOutput(
+        () {
+          logger = TerminalLogger.singleLine(
+            theme: testLightTheme,
+            themeMode: TerminalThemeMode.static,
+            colorMode: TerminalColorMode.always,
+          );
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {'COLORFGBG': '15;0'},
+      );
+      captured.stdout.writes.clear();
+
+      logger.info('exact theme');
+      await pumpEventQueue();
+
+      final output = captured.stdout.text;
+      expect(output, contains('[32mexact theme[0m'));
+      expect(output, isNot(contains(']11;?')));
+      unawaited(input.close());
+    });
+
+    test('passive mode follows COLORFGBG without writing an OSC-11 probe', () {
+      final input = StreamController<List<int>>();
+      final captured = captureTerminalOutput(
+        () {
+          TerminalLogger.singleLine(
+            theme: testLightTheme,
+            themeMode: TerminalThemeMode.passive,
+            colorMode: TerminalColorMode.always,
+          ).info('passive light');
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {'COLORFGBG': '0;15'},
+      );
+
+      final output = captured.stdout.text;
+      expect(output, contains('[32mpassive light[0m'));
+      expect(output, isNot(contains(']11;?')));
+      unawaited(input.close());
+    });
+
+    test(
+      'adaptive mode buffers records until OSC-11 selects the light theme',
+      () async {
+        final input = StreamController<List<int>>();
+        late TerminalLogger logger;
+        final captured = captureTerminalOutput(
+          () {
+            logger = TerminalLogger.singleLine(
+              theme: testLightTheme,
+              colorMode: TerminalColorMode.always,
+            );
+          },
+          terminal: true,
+          probeInput: input.stream,
+          colorEnvironment: const {},
+        );
+        captured.stdout.writes.clear();
+
+        logger.info('first');
+        logger.info('second');
+        expect(captured.stdout.text, isEmpty);
+
+        input.add(osc11('ffff/ffff/ffff'));
+        await pumpEventQueue();
+
+        final output = captured.stdout.text;
+        expect(output, contains('[32mfirst[0m'));
+        expect(output, contains('[32msecond[0m'));
+        expect(output.indexOf('first'), lessThan(output.indexOf('second')));
+        unawaited(input.close());
+      },
+    );
+
+    test(
+      'adaptive mode reuses one in-flight and process-lifetime probe result',
+      () async {
+        final input = StreamController<List<int>>();
+        late TerminalLogger firstLogger;
+        late TerminalLogger secondLogger;
+        final captured = captureTerminalOutput(
+          () {
+            firstLogger = TerminalLogger.singleLine(
+              theme: testLightTheme,
+              colorMode: TerminalColorMode.always,
+            );
+            secondLogger = TerminalLogger.singleLine(
+              theme: testLightTheme,
+              colorMode: TerminalColorMode.always,
+            );
+          },
+          terminal: true,
+          probeInput: input.stream,
+          colorEnvironment: const {},
+        );
+        expect(']11;?'.allMatches(captured.stdout.text), hasLength(1));
+
+        firstLogger.info('first logger');
+        secondLogger.info('second logger');
+        input.add(osc11('ffff/ffff/ffff'));
+        await pumpEventQueue();
+
+        late TerminalLogger thirdLogger;
+        runWithTerminalLoggerSinks(
+          stdoutSink: captured.stdout,
+          stderrSink: captured.stderr,
+          probeInput: input.stream,
+          colorEnvironment: const {},
+          body: () {
+            thirdLogger = TerminalLogger.singleLine(
+              theme: testLightTheme,
+              colorMode: TerminalColorMode.always,
+            );
+          },
+        );
+        thirdLogger.info('third logger');
+
+        final output = captured.stdout.text;
+        expect(']11;?'.allMatches(output), hasLength(1));
+        expect(output, contains('\x1b[32mfirst logger\x1b[0m'));
+        expect(output, contains('\x1b[32msecond logger\x1b[0m'));
+        expect(output, contains('\x1b[32mthird logger\x1b[0m'));
+        expect(
+          output.indexOf('first logger'),
+          lessThan(output.indexOf('second logger')),
+        );
+        unawaited(input.close());
+      },
+    );
+
+    test('adaptive timeout falls back through COLORFGBG', () async {
+      final input = StreamController<List<int>>();
+      late TerminalLogger logger;
+      final captured = captureTerminalOutput(
+        () {
+          logger = TerminalLogger.singleLine(
+            theme: testDarkTheme,
+            colorMode: TerminalColorMode.always,
+          );
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {'COLORFGBG': '15;0'},
+      );
+      captured.stdout.writes.clear();
+
+      logger.info('environment fallback');
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+
+      expect(
+        captured.stdout.text,
+        contains('\x1b[31menvironment fallback\x1b[0m'),
+      );
+      unawaited(input.close());
+    });
+
+    test(
+      'unpaired themes use the Catppuccin fallback instead of synthesis',
+      () async {
+        final input = StreamController<List<int>>();
+        late TerminalLogger logger;
+        final captured = captureTerminalOutput(
+          () {
+            logger = TerminalLogger.singleLine(
+              theme: testDarkTheme,
+              colorMode: TerminalColorMode.always,
+            );
+          },
+          terminal: true,
+          probeInput: input.stream,
+          colorEnvironment: const {},
+        );
+        captured.stdout.writes.clear();
+
+        logger.info('not synthesized');
+        input.add(osc11('ffff/ffff/ffff'));
+        await pumpEventQueue();
+
+        final output = captured.stdout.text;
+        expect(output, contains('not synthesized'));
+        expect(output, isNot(contains('\x1b[31mnot synthesized\x1b[0m')));
+        unawaited(input.close());
+      },
+    );
+
+    test('adaptive timeout without COLORFGBG falls back to dark', () async {
+      final input = StreamController<List<int>>();
+      late TerminalLogger logger;
+      final captured = captureTerminalOutput(
+        () {
+          logger = TerminalLogger.singleLine(
+            theme: testDarkTheme,
+            colorMode: TerminalColorMode.always,
+          );
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {},
+      );
+      captured.stdout.writes.clear();
+
+      logger.info('dark fallback');
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+
+      expect(captured.stdout.text, contains('\x1b[31mdark fallback\x1b[0m'));
+      unawaited(input.close());
+    });
+
+    test('fatal records bypass adaptation after draining buffered records', () {
+      final input = StreamController<List<int>>();
+      late TerminalLogger logger;
+      final captured = captureTerminalOutput(
+        () {
+          logger = TerminalLogger.singleLine(
+            theme: testLightTheme,
+            colorMode: TerminalColorMode.always,
+          );
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {},
+      );
+      captured.stdout.writes.clear();
+
+      logger.info('before crash');
+      expect(captured.stdout.text, isEmpty);
+      logger.fatal('crash');
+
+      final output = captured.stdout.text;
+      expect(output, contains('before crash'));
+      expect(output, contains('crash'));
+      expect(output.indexOf('before crash'), lessThan(output.indexOf('crash')));
+      unawaited(input.close());
+    });
+
+    test(
+      'a full adaptive buffer drops the oldest record and reports it',
+      () async {
+        final input = StreamController<List<int>>();
+        final errors = <Object>[];
+        late TerminalLogger logger;
+        final captured = captureTerminalOutput(
+          () {
+            logger = TerminalLogger.singleLine(
+              theme: testLightTheme,
+              colorMode: TerminalColorMode.always,
+            );
+          },
+          terminal: true,
+          probeInput: input.stream,
+          colorEnvironment: const {},
+          onSinkError: (error, _) => errors.add(error),
+        );
+        captured.stdout.writes.clear();
+
+        for (var i = 0; i < 257; i++) {
+          logger.info('record-$i');
+        }
+        expect(errors, hasLength(1));
+        expect(errors.single.toString(), contains('dropped oldest record'));
+
+        input.add(osc11('ffff/ffff/ffff'));
+        await pumpEventQueue();
+
+        final output = captured.stdout.text;
+        expect(output, isNot(contains('record-0')));
+        expect(output, contains('record-256'));
+        unawaited(input.close());
+      },
+    );
+  });
+
+  group('TerminalLogger color modes', () {
+    setUp(resetTerminalLoggerProbeCacheForTesting);
+
+    test('auto disables styling and probing for machine consumers', () {
+      final input = StreamController<List<int>>();
+      final captured = captureTerminalOutput(
+        () {
+          TerminalLogger.singleLine().info('machine output');
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {'AI_AGENT': '1'},
+      );
+
+      final output = captured.stdout.text;
+      expect(output, contains('machine output'));
+      expect(output, isNot(contains('\x1b[')));
+      expect(output, isNot(contains(']11;?')));
+      unawaited(input.close());
+    });
+
+    test('always forces styling without probing machine consumers', () {
+      final input = StreamController<List<int>>();
+      final captured = captureTerminalOutput(
+        () {
+          TerminalLogger.singleLine(colorMode: TerminalColorMode.always)
+              .info('forced output');
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {'AI_AGENT': '1'},
+      );
+
+      final output = captured.stdout.text;
+      expect(output, contains('\x1b['));
+      expect(output, contains('forced output'));
+      expect(output, isNot(contains(']11;?')));
+      unawaited(input.close());
+    });
+
+    test('never strips only SGR styling and preserves hyperlinks', () {
+      final captured = captureTerminalOutput(
+        () {
+          TerminalLogger.singleLine(
+            theme: testLightTheme,
+            themeMode: TerminalThemeMode.static,
+            colorMode: TerminalColorMode.never,
+          ).info(
+            'plain output',
+            attrs: {'link': Uri.parse('https://example.com')},
+          );
+        },
+        terminal: true,
+        colorEnvironment: const {},
+      );
+
+      final output = captured.stdout.text;
+      expect(output, contains('plain output'));
+      final escape = String.fromCharCode(27);
+      final backslash = String.fromCharCode(92);
+      expect(
+        output,
+        contains('$escape]8;;https://example.com$escape$backslash'),
+      );
+      expect(output, isNot(contains('\x1b[32m')));
+      expect(output, isNot(contains('\x1b[0m')));
+    });
+  });
+
+  group('TerminalLogger terminal fallback', () {
+    test('TERM=dumb forces ASCII borders over an explicit border theme', () {
+      final captured = captureTerminalOutput(
+        () {
+          TerminalLogger.boxed(
+            borderTheme: BorderTheme.double,
+            themeMode: TerminalThemeMode.static,
+            colorMode: TerminalColorMode.never,
+          ).error('dumb terminal');
+        },
+        terminal: true,
+        colorEnvironment: const {'TERM': 'dumb'},
+      );
+
+      final output = captured.stderr.text;
+      expect(output, contains('+-  ERROR '));
+      expect(output, contains('| dumb terminal'));
+      expect(output, isNot(contains('╔')));
+      expect(output, isNot(contains('║')));
     });
   });
 
