@@ -4,7 +4,7 @@
 
 **Blocked by:** 11
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] Constructor validates positive capacity and preserves the inner logger name.
