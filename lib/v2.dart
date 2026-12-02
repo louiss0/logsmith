@@ -10,8 +10,11 @@ export 'src/theme.dart';
 export 'src/themes.dart';
 export 'src/v2/adapters.dart'
     show CallbackErrorHandler, CallbackLogger, CompositeLogger, SilentLogger;
-export 'src/v2/file_logger.dart' show FileErrorHandler, FileLogger;
+export 'src/v2/file_logger.dart'
+    show FileErrorHandler, FileLogger, FileRotation;
+export 'src/v2/file_text_encoder.dart' show FileTextLayout;
 export 'src/v2/logger.dart';
+export 'src/v2/logfmt_encoder.dart' show LogfmtNewlineMode;
 export 'src/v2/machine_logger.dart' show MachineLogger;
 export 'src/v2/record.dart';
 export 'src/v2/terminal_logger.dart'
