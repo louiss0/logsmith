@@ -4,7 +4,7 @@
 
 **Blocked by:** 14
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] README quickstart demonstrates method-first logging with TerminalLogger and injection through Logger.
