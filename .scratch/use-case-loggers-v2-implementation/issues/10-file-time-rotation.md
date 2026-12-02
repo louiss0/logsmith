@@ -4,7 +4,7 @@
 
 **Blocked by:** 09
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] FileRotation.time supports positive periods and aligned or rolling mode.
