@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] logfmt output uses dotted attrs flattening, compact-JSON list values, explicit nulls, and empty-attrs omission.

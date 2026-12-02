@@ -387,4 +387,270 @@ void main() {
       expect(stderr.writes, isEmpty);
     });
   });
+
+  group('MachineLogger logfmt output', () {
+    test('writes a plain logfmt event to stdout in one sink write', () {
+      final stdout = RecordingSink();
+      final stderr = RecordingSink();
+
+      runWithMachineLoggerSinks(
+        stdoutSink: stdout,
+        stderrSink: stderr,
+        body: () {
+          MachineLogger.logfmt(name: 'billing')
+              .info('invoice charged', attrs: {'amount': 19.99});
+        },
+      );
+
+      expect(stderr.writes, isEmpty);
+      expect(stdout.writes, hasLength(1));
+      final frame = stdout.writes.single;
+      expect(frame, endsWith('\n'));
+      final line = frame.substring(0, frame.length - 1);
+      expect(line, isNot(contains('\n')));
+      expect(
+        line,
+        matches(
+          RegExp(
+            r'^level=INFO levelValue=0 time=\S+ '
+            r'message="invoice charged" name=billing attrs\.amount=19\.99$',
+          ),
+        ),
+      );
+    });
+
+    test('uses visual continuations for newline-containing strings only', () {
+      final stdout = RecordingSink();
+      final stderr = RecordingSink();
+      final newline = String.fromCharCode(10);
+      final backslash = String.fromCharCode(92);
+
+      runWithMachineLoggerSinks(
+        stdoutSink: stdout,
+        stderrSink: stderr,
+        body: () {
+          MachineLogger.logfmt().info(
+            'first${newline}second',
+            attrs: {
+              'newline': 'a${newline}b',
+              'literalBackslashN': 'literal${backslash}nvalue',
+            },
+          );
+        },
+      );
+
+      final frame = stdout.writes.single;
+      expect(frame, endsWith('\n'));
+      expect(frame, contains('message="first$newline  │ second"'));
+      expect(frame, contains('attrs.newline="a$newline  │ b"'));
+      expect(
+        frame,
+        contains(
+          'attrs.literalBackslashN="literal$backslash$backslash'
+          'nvalue"',
+        ),
+      );
+    });
+
+    test('flattens attrs and preserves null, list, empty-map, and quoting behavior', () {
+      final stdout = RecordingSink();
+      final stderr = RecordingSink();
+      final tab = String.fromCharCode(9);
+      final backslash = String.fromCharCode(92);
+
+      runWithMachineLoggerSinks(
+        stdoutSink: stdout,
+        stderrSink: stderr,
+        body: () {
+          final logger = MachineLogger.logfmt();
+          logger.info(
+            'structured',
+            attrs: {
+              'nested': {
+                'count': 2,
+                'ok': true,
+                'empty': <String, Object?>{},
+                'nothing': null,
+              },
+              'items': [
+                null,
+                'a b',
+                {'x': 1},
+              ],
+              'nothing': null,
+              'emptyMap': <String, Object?>{},
+              'emptyList': <Object?>[],
+              'tab': 'a${tab}b',
+              'path': 'C:${backslash}tmp',
+            },
+          );
+          logger.debug('no attrs');
+        },
+      );
+
+      expect(stdout.writes, hasLength(2));
+      final structured = stdout.writes[0];
+      for (final fragment in [
+        'attrs.nested.count=2',
+        'attrs.nested.ok=true',
+        'attrs.nested.empty={}',
+        'attrs.nested.nothing=null',
+        r'attrs.items="[null,\"a b\",{\"x\":1}]"',
+        'attrs.nothing=null',
+        'attrs.emptyMap={}',
+        'attrs.emptyList=[]',
+        r'attrs.tab="a\tb"',
+        r'attrs.path="C:\\tmp"',
+      ]) {
+        expect(structured, contains(fragment));
+      }
+
+      final withoutAttrs = stdout.writes[1];
+      expect(withoutAttrs, contains('message="no attrs"'));
+      expect(withoutAttrs, isNot(contains('attrs=')));
+      expect(withoutAttrs, isNot(contains(' attrs.')));
+    });
+
+    test('emits custom level names and values with numeric stderr routing', () {
+      final stdout = RecordingSink();
+      final stderr = RecordingSink();
+
+      runWithMachineLoggerSinks(
+        stdoutSink: stdout,
+        stderrSink: stderr,
+        body: () {
+          final logger = MachineLogger.logfmt(stderrThreshold: Level.warning);
+          logger.log(const Level.custom(3, 'NOTICE'), 'below warning');
+          logger.log(const Level.custom(4, 'WARNISH'), 'at warning');
+          MachineLogger.logfmt(stderrThreshold: null).fatal('all stdout');
+        },
+      );
+
+      expect(stdout.writes, hasLength(2));
+      expect(stderr.writes, hasLength(1));
+      expect(stdout.writes[0], contains('level=NOTICE levelValue=3'));
+      expect(stderr.writes[0], contains('level=WARNISH levelValue=4'));
+      expect(stdout.writes[1], contains('level=FATAL levelValue=12'));
+      for (final write in [...stdout.writes, ...stderr.writes]) {
+        expect(write, endsWith('\n'));
+      }
+    });
+
+    test(
+      'includes capture metadata, zone attrs, and derived persistent attrs',
+      () {
+        final stdout = RecordingSink();
+        final stderr = RecordingSink();
+        final newline = String.fromCharCode(10);
+
+        runWithMachineLoggerSinks(
+          stdoutSink: stdout,
+          stderrSink: stderr,
+          body: () {
+            final logger = MachineLogger.logfmt(
+              name: 'worker',
+              captureCaller: true,
+              captureIsolate: true,
+              zoneAttrs: {'request_id': #requestId},
+            );
+            final derived = logger.withAttrs({
+              'service': 'billing',
+              'shared': 'persistent',
+            });
+
+            runZoned(() {
+              derived.error(
+                'failed',
+                error: const FormatException('bad input'),
+                attrs: {'shared': 'call-site'},
+              );
+            }, zoneValues: {#requestId: 'r-1'});
+          },
+        );
+
+        expect(stdout.writes, isEmpty);
+        expect(stderr.writes, hasLength(1));
+        final frame = stderr.writes.single;
+        for (final fragment in [
+          'level=ERROR levelValue=8',
+          'message=failed',
+          'name=worker',
+          'attrs.request_id=r-1',
+          'attrs.service=billing',
+          'attrs.shared=call-site',
+          'error="FormatException: bad input"',
+          'stackTrace="',
+          'caller=',
+          'isolate.id=',
+        ]) {
+          expect(frame, contains(fragment));
+        }
+        expect(frame, contains('$newline  │ '));
+      },
+    );
+
+    test(
+      'uses shared structured normalization and escapes terminal controls',
+      () {
+        final stdout = RecordingSink();
+        final stderr = RecordingSink();
+        final escape = String.fromCharCode(27);
+        final bell = String.fromCharCode(7);
+        final date = DateTime.utc(2026, 1, 2, 3, 4, 5, 6, 7);
+
+        runWithMachineLoggerSinks(
+          stdoutSink: stdout,
+          stderrSink: stderr,
+          body: () {
+            MachineLogger.logfmt().info(
+              'plain $escape[31mred$escape[0m',
+              attrs: {
+                'date': date,
+                'duration': const Duration(microseconds: 123456),
+                'uri': Uri.parse('https://example.test/path?q=1'),
+                'nan': double.nan,
+                'infinity': double.infinity,
+                'negativeInfinity': double.negativeInfinity,
+                'osc': '$escape]8;;https://example.test${bell}link',
+              },
+            );
+          },
+        );
+
+        final frame = stdout.writes.single;
+        for (final fragment in [
+          'attrs.date=2026-01-02T03:04:05.006007Z',
+          'attrs.duration=123456',
+          'attrs.uri="https://example.test/path?q=1"',
+          'attrs.nan=NaN',
+          'attrs.infinity=Infinity',
+          'attrs.negativeInfinity=-Infinity',
+        ]) {
+          expect(frame, contains(fragment));
+        }
+        expect(frame, isNot(contains(escape)));
+        expect(frame, isNot(contains(bell)));
+      },
+    );
+
+    test(
+      'contains logfmt output failures with a stderr fallback diagnostic',
+      () {
+        final stderr = RecordingSink();
+
+        runWithMachineLoggerSinks(
+          stdoutSink: ThrowingSink(),
+          stderrSink: stderr,
+          body: () {
+            expect(
+              () => MachineLogger.logfmt().info('dropped'),
+              returnsNormally,
+            );
+          },
+        );
+
+        expect(stderr.text, contains('logsmith: machine output failed'));
+      },
+    );
+  });
 }
