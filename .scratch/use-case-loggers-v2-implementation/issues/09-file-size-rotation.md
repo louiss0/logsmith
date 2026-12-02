@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] maxBytes and maxFiles validate as positive values.
