@@ -4,9 +4,14 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../level.dart';
+import 'document_encoders.dart';
+import 'file_text_encoder.dart';
 import 'logger.dart';
 import 'logger_core.dart';
-import 'machine_logger.dart' show machineRecordToValueTree;
+import 'logfmt_encoder.dart';
+import 'mace_file_encoder.dart';
+import 'machine_schema.dart';
+import 'record.dart';
 
 final _fileClockKey = Object();
 
@@ -104,7 +109,10 @@ final class FileRotation {
   }
 }
 
-/// A file-artifact logger that writes JSON events.
+/// Encodes one complete event frame for file output.
+typedef _FileEventEncoder = String Function(Record record);
+
+/// A file-artifact logger that writes complete events in a selected format.
 final class FileLogger extends Logger {
   /// Creates a JSON file logger opened eagerly at [path].
   ///
@@ -128,7 +136,167 @@ final class FileLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    jsonEncoder: _jsonEncoderFor(jsonIndent),
+    eventEncoder: _jsonEventEncoder(_jsonEncoderFor(jsonIndent)),
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a fully plain text file logger opened eagerly at [path].
+  ///
+  /// [layout] controls whether embedded newlines are escaped or rendered with
+  /// visual continuations. Parent directories are not created.
+  factory FileLogger.text(
+    String path, {
+    String? name,
+    FileTextLayout layout = FileTextLayout.singleLine,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: (record) => '${encodeFileTextRecord(record, layout)}\n',
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a dot-flattened logfmt file logger opened eagerly at [path].
+  ///
+  /// [newlineMode] controls how newline-containing strings are represented;
+  /// the default visual mode matches machine logfmt output. Parent directories
+  /// are not created.
+  factory FileLogger.logfmt(
+    String path, {
+    String? name,
+    LogfmtNewlineMode newlineMode = LogfmtNewlineMode.visual,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: (record) =>
+        '${encodeLogfmtRecord(record, newlineMode: newlineMode)}\n',
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a YAML file logger opened eagerly at [path].
+  ///
+  /// Every event is a document beginning with `---`, producing a valid
+  /// multi-document YAML stream.
+  factory FileLogger.yaml(
+    String path, {
+    String? name,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: encodeYamlFileEvent,
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a TOML file logger opened eagerly at [path].
+  ///
+  /// Every event is appended as a `[[event]]` array-of-tables entry, keeping
+  /// the artifact one valid TOML document.
+  factory FileLogger.toml(
+    String path, {
+    String? name,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: encodeTomlFileEvent,
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a Mace file logger opened eagerly at [path].
+  ///
+  /// Every event is a canonical multiline Mace document. Documents are
+  /// concatenated as a balanced-document sequence; consumers split complete
+  /// documents rather than lines or blank lines.
+  factory FileLogger.mace(
+    String path, {
+    String? name,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: encodeMaceFileEvent,
     resource: _FileResource.open(
       path,
       rotation,
@@ -141,14 +309,14 @@ final class FileLogger extends Logger {
 
   FileLogger._(
     this._core, {
-    required this._jsonEncoder,
+    required this._eventEncoder,
     required this._resource,
     required this._flushOn,
     super.name,
   });
 
   final LoggerCore _core;
-  final JsonEncoder _jsonEncoder;
+  final _FileEventEncoder _eventEncoder;
   final _FileResource _resource;
   final Level? _flushOn;
 
@@ -158,6 +326,9 @@ final class FileLogger extends Logger {
     }
     return JsonEncoder.withIndent(indent == null ? null : ' ' * indent);
   }
+
+  static _FileEventEncoder _jsonEventEncoder(JsonEncoder encoder) =>
+      (record) => '${encoder.convert(machineRecordToValueTree(record))}\n';
 
   @override
   void log(
@@ -180,7 +351,7 @@ final class FileLogger extends Logger {
     );
     final String frame;
     try {
-      frame = '${_jsonEncoder.convert(machineRecordToValueTree(record))}\n';
+      frame = _eventEncoder(record);
     } catch (outputError, outputStackTrace) {
       _resource._report(outputError, outputStackTrace);
       return;
@@ -210,7 +381,7 @@ final class FileLogger extends Logger {
   @override
   FileLogger withAttrs(Map<String, Object?> attrs) => FileLogger._(
     _core.derive(attrs),
-    jsonEncoder: _jsonEncoder,
+    eventEncoder: _eventEncoder,
     resource: _resource,
     flushOn: _flushOn,
     name: name,

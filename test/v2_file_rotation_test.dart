@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:logsmith/src/v2/file_logger.dart';
 import 'package:logsmith/v2.dart';
+import 'package:mace_dart/mace_dart.dart' as mace;
 import 'package:test/test.dart';
+import 'package:toml/toml.dart';
+import 'package:yaml/yaml.dart';
 
 void main() {
   late Directory dir;
@@ -568,6 +571,73 @@ void main() {
         expect(backupText, isNot(contains('pretty after')));
         expect(activeText, contains('pretty after'));
         expect(activeText, isNot(contains('pretty before')));
+      },
+    );
+
+    test(
+      'time rotation preserves valid artifacts for every file format',
+      () async {
+        final factories = <String, FileLogger Function(String, FileRotation)>{
+          'text': (filePath, rotation) =>
+              FileLogger.text(filePath, rotation: rotation),
+          'logfmt': (filePath, rotation) =>
+              FileLogger.logfmt(filePath, rotation: rotation),
+          'yaml': (filePath, rotation) =>
+              FileLogger.yaml(filePath, rotation: rotation),
+          'toml': (filePath, rotation) =>
+              FileLogger.toml(filePath, rotation: rotation),
+          'mace': (filePath, rotation) =>
+              FileLogger.mace(filePath, rotation: rotation),
+        };
+
+        for (final entry in factories.entries) {
+          final format = entry.key;
+          final file = File(path('time-$format.out'));
+          var now = DateTime.utc(2026, 1, 1);
+          late FileLogger logger;
+          runWithFileLoggerClock(
+            clock: () => now,
+            body: () {
+              logger = entry.value(
+                file.path,
+                FileRotation.time(
+                  period: const Duration(seconds: 1),
+                  mode: FileTimeRotationMode.rolling,
+                ),
+              );
+            },
+          );
+
+          logger.info('$format before');
+          now = now.add(const Duration(seconds: 1));
+          logger.info('$format after');
+          await logger.close();
+
+          final backup = File(path('time-$format.20260101T000001Z.1.out'));
+          expect(backup.existsSync(), isTrue, reason: format);
+          final backupText = backup.readAsStringSync();
+          final activeText = file.readAsStringSync();
+          expect(backupText, contains('$format before'), reason: format);
+          expect(backupText, isNot(contains('$format after')), reason: format);
+          expect(activeText, contains('$format after'), reason: format);
+          expect(activeText, isNot(contains('$format before')), reason: format);
+
+          if (format == 'yaml') {
+            expect(loadYamlStream(backupText), hasLength(1));
+            expect(loadYamlStream(activeText), hasLength(1));
+          } else if (format == 'toml') {
+            for (final text in [backupText, activeText]) {
+              final events = TomlDocument.parse(text).toMap()['event']! as List;
+              expect(events, hasLength(1));
+            }
+          } else if (format == 'mace') {
+            expect(
+              (await mace.transform(backupText))['message'],
+              'mace before',
+            );
+            expect((await mace.transform(activeText))['message'], 'mace after');
+          }
+        }
       },
     );
 
