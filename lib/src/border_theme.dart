@@ -4,6 +4,7 @@ enum HeadingPlacement { left, center, right }
 /// Eight glyphs for a boxed record. The ASCII set is the limited-terminal
 /// fallback. Weight is a recommendation, overridden by an explicit Style.bold.
 final class BorderTheme {
+  /// Creates an immutable frame glyph set.
   const BorderTheme(
     this.name,
     this.topLeft,

@@ -9,18 +9,23 @@ enum ColorProfile { ansi16, ansi256, truecolor }
 
 /// An ANSI color, xterm palette index, or 24-bit RGB color.
 final class Color {
+  /// Creates a color in the original 16-color ANSI palette.
   const Color.ansi(int index)
     : assert(index >= 0 && index < 16),
       index = index,
       red = null,
       green = null,
       blue = null;
+
+  /// Creates a color in the xterm 256-color palette.
   const Color.indexed(int index)
     : assert(index >= 0 && index < 256),
       index = index,
       red = null,
       green = null,
       blue = null;
+
+  /// Creates a 24-bit RGB color.
   const Color.rgb(int red, int green, int blue)
     : assert(red >= 0 && red <= 255),
       assert(green >= 0 && green <= 255),

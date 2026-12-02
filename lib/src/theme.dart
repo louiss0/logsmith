@@ -4,11 +4,19 @@ import 'level.dart';
 import 'style.dart';
 import 'themes.dart';
 
-enum ThemeVariant { dark, light }
+/// Visual theme variant.
+enum ThemeVariant {
+  /// A theme designed for a dark terminal background.
+  dark,
+
+  /// A theme designed for a light terminal background.
+  light,
+}
 
 /// Variant-specific severity accents. Light defaults are deliberately darker
 /// than their dark siblings; never reuse bright dark accents on white.
 final class AccentPalette {
+  /// Creates severity accent colors for one theme variant.
   const AccentPalette({
     required this.trace,
     required this.debug,
@@ -51,6 +59,7 @@ final class AccentPalette {
 
 /// A level's optional label/icon, padding and badge border decoration.
 final class LevelBadge {
+  /// Creates a level badge presentation configuration.
   const LevelBadge({
     this.style = const Style(bold: true),
     this.label,
@@ -66,6 +75,7 @@ final class LevelBadge {
 
 /// Typed attr value slots. [Theme.attrValue] remains the general fallback.
 final class ValueStyles {
+  /// Creates typed attr value style slots.
   const ValueStyles({
     this.number = const Style(),
     this.string = const Style(),
@@ -79,6 +89,7 @@ final class ValueStyles {
 
 /// Exception rendering slots, separate from the record's message style.
 final class ErrorStyles {
+  /// Creates error presentation style slots.
   const ErrorStyles({
     this.type = const Style(bold: true),
     this.message = const Style(),
@@ -94,6 +105,7 @@ final class ErrorStyles {
 /// Fixed formatter style slots. Maps supplied to const themes should themselves
 /// be const (or caller-owned immutable maps).
 class Theme {
+  /// Creates an immutable terminal theme.
   const Theme({
     this.name = '',
     this.variant = ThemeVariant.dark,
@@ -212,6 +224,7 @@ class Theme {
 /// Obtain one via `ThemePair(dark: ..., light: ...)`,
 /// `Themes.pairFor`, or `Themes.defaultPair`.
 final class ThemePair {
+  /// Creates an immutable dark/light theme pair.
   const ThemePair({required this.dark, required this.light});
 
   /// The theme rendered for [ThemeVariant.dark].

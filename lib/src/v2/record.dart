@@ -9,6 +9,7 @@ const _unset = Object();
 /// Zone attrs are resolved before construction. The originating `Zone` is
 /// transient logging context and is not retained as event data.
 final class Record {
+  /// Creates an immutable structured log event.
   Record({
     required this.time,
     required this.level,

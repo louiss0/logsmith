@@ -3,6 +3,7 @@ import 'color.dart';
 /// Immutable ANSI style. Nullable attributes distinguish inheritance from an
 /// explicit false (notably for border weight hints).
 final class Style {
+  /// Creates an immutable ANSI style with inheritable slots.
   const Style({
     this.fg,
     this.bg,

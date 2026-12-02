@@ -2,6 +2,9 @@
 ///
 /// This is the primary v2 API. Advanced record serialization utilities are
 /// available separately from `package:logsmith/serialization.dart`.
+///
+/// The public v2 API follows semantic versioning. The machine structured
+/// schema is stable-additive rather than frozen against additive fields.
 library;
 
 export 'src/border_theme.dart';

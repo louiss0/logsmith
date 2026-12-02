@@ -40,6 +40,15 @@ void main() {
 
 There is no package-owned default logger and no top-level `info(...)` API. Application code that needs destination independence should accept the shared `Logger` type.
 
+## Documentation
+
+- [Terminal logging](docs/use-cases/terminal.md): rendering shapes, themes, color behavior, routing, widths, and metadata.
+- [Machine logging](docs/use-cases/machine.md): stable schema, JSON framing, logfmt caveats, routing, and ordering.
+- [File logging](docs/use-cases/file.md): format framing, rotation, durability, lifecycle, errors, and file-sharing limitations.
+- [Composition and custom output](docs/use-cases/composition-custom.md): silent, composite, async, callback, and custom loggers.
+- [Migrating from v1 to v2](docs/migration-v1-to-v2.md): task-oriented examples and the exhaustive removed-export inventory.
+- [Changelog](CHANGELOG.md): removed, replaced, and added APIs.
+
 ## Use-case loggers
 
 ### TerminalLogger

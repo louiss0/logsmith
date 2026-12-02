@@ -10,6 +10,7 @@ import 'dart:isolate';
 /// practice, but it is not specified as a monotonic sequence. [vmId], when
 /// available, is the stronger canonical VM service token.
 final class IsolateIdentity {
+  /// Creates structured isolate identity metadata.
   const IsolateIdentity({required this.id, this.vmId, this.name});
 
   /// Captures the identity of [Isolate.current].

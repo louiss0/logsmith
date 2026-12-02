@@ -1,0 +1,282 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+void main() {
+  group('v2 migration documentation', () {
+    test('covers every removed or replaced public v1 export', () {
+      final guide = File('docs/migration-v1-to-v2.md');
+      expect(
+        guide.existsSync(),
+        isTrue,
+        reason: 'the v1-to-v2 migration guide must exist',
+      );
+      final contents = guide.readAsStringSync();
+
+      const symbols = [
+        'Logger',
+        'Record',
+        'defaultLogger',
+        'trace',
+        'debug',
+        'info',
+        'success',
+        'warning',
+        'error',
+        'fatal',
+        'LoggerKind',
+        'LoggerKinds',
+        'Emitter',
+        'JsonRecordEncoder',
+        'LogfmtRecordEncoder',
+        'YamlRecordEncoder',
+        'TomlRecordEncoder',
+        'MaceRecordEncoder',
+        'Handler',
+        'SinkErrorHandler',
+        'reportSinkError',
+        'StreamPolicy',
+        'FileSink',
+        'RotatingFileSink',
+        'RecordAwareSink',
+        'closeSink',
+        'AsyncHandler',
+        'TerminalCapabilities',
+        'ColorPolicy',
+        'AnsiSink',
+        'stripAnsi',
+        'stripAnsiStyling',
+      ];
+
+      for (final symbol in symbols) {
+        expect(
+          contents,
+          contains('`$symbol`'),
+          reason: '$symbol must have a migration path or no-replacement note',
+        );
+      }
+      expect(contents, contains('no direct replacement'));
+      expect(contents, contains('package:logsmith/serialization.dart'));
+      for (final migrationDetail in [
+        'maxValueWidth',
+        'ThemeVariant.dark',
+        'StreamPolicy.byLevel',
+        'StreamPolicy.custom',
+      ]) {
+        expect(
+          contents,
+          contains(migrationDetail),
+          reason: '$migrationDetail must be covered in the migration guide',
+        );
+      }
+    });
+  });
+
+  group('v2 user documentation', () {
+    test('use-case guides cover the documented logger behaviors', () {
+      final terminal = File('docs/use-cases/terminal.md');
+      final machine = File('docs/use-cases/machine.md');
+      final file = File('docs/use-cases/file.md');
+      final composition = File('docs/use-cases/composition-custom.md');
+
+      for (final guide in [terminal, machine, file, composition]) {
+        expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
+      }
+
+      final terminalText = terminal.readAsStringSync();
+      for (final phrase in [
+        'TerminalLogger.singleLine',
+        'TerminalLogger.multiline',
+        'TerminalLogger.boxed',
+        'TerminalThemeMode.adaptive',
+        'TerminalThemeMode.passive',
+        'TerminalThemeMode.static',
+        'TerminalColorMode.auto',
+        'stderrThreshold',
+        'captureCaller',
+        'captureIsolate',
+      ]) {
+        expect(terminalText, contains(phrase));
+      }
+
+      final machineText = machine.readAsStringSync();
+      for (final phrase in [
+        'stable-additive',
+        'levelValue',
+        'JSON Lines',
+        'visual continuation',
+        'not round-trip newline data',
+        'one write per event',
+        'never changes format',
+      ]) {
+        expect(machineText, contains(phrase));
+      }
+
+      final fileText = file.readAsStringSync();
+      for (final phrase in [
+        'complete event frame',
+        'FileRotation.size',
+        'FileRotation.time',
+        'FileRotation.sizeAndTime',
+        'strict UTF-8 byte cap',
+        'durability',
+        'flushOn',
+        'StateError',
+        'same-path',
+        'Parent directories are not created',
+      ]) {
+        expect(fileText, contains(phrase));
+      }
+
+      final compositionText = composition.readAsStringSync();
+      for (final phrase in [
+        'SilentLogger',
+        'CompositeLogger',
+        'AsyncLogger',
+        'CallbackLogger',
+        'controlled inheritance',
+        'drop the oldest',
+        'withAttrs',
+      ]) {
+        expect(compositionText, contains(phrase));
+      }
+    });
+
+    test('README links the migration guide and use-case guides', () {
+      final readme = File('README.md').readAsStringSync();
+      for (final link in [
+        'docs/migration-v1-to-v2.md',
+        'docs/use-cases/terminal.md',
+        'docs/use-cases/machine.md',
+        'docs/use-cases/file.md',
+        'docs/use-cases/composition-custom.md',
+      ]) {
+        expect(readme, contains(link));
+      }
+    });
+
+    test(
+      'changelog organizes v2 changes into removed, replaced, and added APIs',
+      () {
+        final changelog = File('CHANGELOG.md').readAsStringSync();
+        for (final phrase in [
+          '### Removed',
+          '### Replaced',
+          '### Added',
+          'defaultLogger',
+          'Handler',
+          'TerminalLogger',
+          'MachineLogger',
+          'FileLogger',
+          'serialization.dart',
+        ]) {
+          expect(changelog, contains(phrase));
+        }
+      },
+    );
+
+    test('API documentation covers public constructors, enums, lifecycle, and compatibility', () {
+      final expectations = <String, List<String>>{
+        'lib/src/border_theme.dart': [
+          '/// Where the heading is placed along the top rule.',
+          '/// Creates an immutable frame glyph set.',
+        ],
+        'lib/src/color.dart': [
+          '/// The maximum color depth supported by an output target.',
+          '/// Creates a color in the original 16-color ANSI palette.',
+          '/// Creates a color in the xterm 256-color palette.',
+          '/// Creates a 24-bit RGB color.',
+        ],
+        'lib/src/isolate_identity.dart': [
+          '/// Creates structured isolate identity metadata.',
+        ],
+        'lib/src/style.dart': [
+          '/// Creates an immutable ANSI style with inheritable slots.',
+        ],
+        'lib/src/theme.dart': [
+          '/// Visual theme variant.',
+          '/// Creates severity accent colors for one theme variant.',
+          '/// Creates a level badge presentation configuration.',
+          '/// Creates typed attr value style slots.',
+          '/// Creates error presentation style slots.',
+          '/// Creates an immutable terminal theme.',
+          '/// Creates an immutable dark/light theme pair.',
+        ],
+        'lib/src/v2/logger.dart': [
+          '/// Creates a logger base with an optional name.',
+        ],
+        'lib/src/v2/record.dart': [
+          '/// Creates an immutable structured log event.',
+        ],
+        'lib/src/v2/terminal_logger.dart': [
+          '/// How a terminal logger selects its dark or light theme.',
+          '/// How a terminal logger controls ANSI styling.',
+          '/// Creates a terminal logger whose records always occupy one physical line.',
+        ],
+        'lib/src/v2/machine_logger.dart': [
+          '/// Creates a JSON machine logger.',
+        ],
+        'lib/src/v2/file_logger.dart': [
+          '/// How time-based file rotation boundaries are chosen.',
+          '/// Creates a strict size-based rotation policy.',
+          '/// Creates a JSON file logger opened eagerly at [path].',
+          '/// Flushes pending output using the strongest available file flush.',
+          '/// Flushes and closes the shared file resource. Safe to call more than once.',
+          '/// Called when file output fails.',
+        ],
+        'lib/src/v2/file_text_encoder.dart': [
+          '/// Physical layout used by file text output.',
+        ],
+        'lib/src/v2/logfmt_encoder.dart': [
+          '/// How logfmt serialization represents embedded newline characters.',
+        ],
+        'lib/src/v2/adapters.dart': [
+          '/// Called when asynchronous delivery fails or an event is dropped.',
+          '/// Creates an asynchronous wrapper with a bounded queue of [capacity].',
+          '/// Drains all currently queued events to the inner logger.',
+          '/// Called when callback output fails.',
+          '/// Creates a silent logger.',
+          '/// Creates a callback logger.',
+          '/// Creates a composite over a non-empty list of child [loggers].',
+          '/// Flushes every child exposing equivalent lifecycle behavior.',
+        ],
+        'lib/src/v2/machine_schema.dart': ['stable-additive'],
+        'lib/logsmith.dart': ['semantic versioning'],
+      };
+
+      for (final entry in expectations.entries) {
+        final source = File(entry.key).readAsStringSync();
+        for (final phrase in entry.value) {
+          expect(
+            source,
+            contains(phrase),
+            reason: '${entry.key} must document: $phrase',
+          );
+        }
+      }
+    });
+
+    test('migration examples exist and are compile-checked', () async {
+      final examples = [
+        'example/migration/terminal_and_injection.dart',
+        'example/migration/machine_file_async.dart',
+        'example/migration/composition_custom_serialization.dart',
+      ];
+      for (final path in examples) {
+        expect(File(path).existsSync(), isTrue, reason: '$path must exist');
+      }
+
+      final result = await Process.run('dart', ['analyze', ...examples]);
+      expect(
+        result.exitCode,
+        0,
+        reason:
+            'compile-checked examples failed:\n'
+            '${result.stdout}\n${result.stderr}',
+      );
+
+      final guide = File('docs/migration-v1-to-v2.md').readAsStringSync();
+      expect(guide, contains('example/migration/'));
+    });
+  });
+}

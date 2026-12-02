@@ -1,7 +1,10 @@
 import '../value_tree.dart' show valueToTree;
 import 'record.dart';
 
-/// Converts a v2 [Record] to the stable machine-consumer structured schema.
+/// Converts a v2 [Record] to the machine-consumer structured schema.
+///
+/// The schema is stable-additive: existing fields keep their meanings, while
+/// compatible future releases may add optional fields that consumers ignore.
 Map<String, Object?> machineRecordToValueTree(Record record) => {
   'level': record.level.name,
   'levelValue': record.level.value,

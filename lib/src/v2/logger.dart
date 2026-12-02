@@ -5,6 +5,7 @@ import '../level.dart';
 /// Implementations control inheritance by declaring this class `base`:
 /// external subclasses must themselves be `base`, `final`, or `sealed`.
 abstract base class Logger {
+  /// Creates a logger base with an optional name.
   const Logger({this.name});
 
   /// The logger name stamped onto records produced by implementations.
