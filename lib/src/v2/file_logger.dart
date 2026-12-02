@@ -2,14 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../level.dart';
+import 'file_text_encoder.dart';
 import 'logger.dart';
 import 'logger_core.dart';
-import 'machine_logger.dart' show machineRecordToValueTree;
+import 'logfmt_encoder.dart';
+import 'machine_schema.dart';
+import 'record.dart';
 
 /// Called when file output fails.
 typedef FileErrorHandler = void Function(Object error, StackTrace stackTrace);
 
-/// A file-artifact logger that writes JSON events.
+/// A file-artifact logger that writes complete events in a selected format.
 final class FileLogger extends Logger {
   /// Creates a JSON file logger opened eagerly at [path].
   ///
@@ -26,13 +29,71 @@ final class FileLogger extends Logger {
     bool captureCaller = false,
     bool captureIsolate = false,
     Map<String, Object?> zoneAttrs = const {},
+  }) {
+    final jsonEncoder = _jsonEncoderFor(jsonIndent);
+    return FileLogger._(
+      LoggerCore(
+        captureCaller: captureCaller,
+        captureIsolate: captureIsolate,
+        zoneAttrs: zoneAttrs,
+      ),
+      encodeRecord: (record) =>
+          jsonEncoder.convert(machineRecordToValueTree(record)),
+      resource: _FileResource.open(path, append: append, onError: onError),
+      flushOn: flushOn,
+      name: name,
+    );
+  }
+
+  /// Creates a fully plain text file logger opened eagerly at [path].
+  ///
+  /// [layout] controls whether embedded newlines are escaped or rendered with
+  /// visual continuations. Parent directories are not created.
+  factory FileLogger.text(
+    String path, {
+    String? name,
+    FileTextLayout layout = FileTextLayout.singleLine,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
   }) => FileLogger._(
     LoggerCore(
       captureCaller: captureCaller,
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    jsonEncoder: _jsonEncoderFor(jsonIndent),
+    encodeRecord: (record) => encodeFileTextRecord(record, layout),
+    resource: _FileResource.open(path, append: append, onError: onError),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a dot-flattened logfmt file logger opened eagerly at [path].
+  ///
+  /// [newlineMode] controls how newline-containing strings are represented;
+  /// the default visual mode matches machine logfmt output. Parent directories
+  /// are not created.
+  factory FileLogger.logfmt(
+    String path, {
+    String? name,
+    LogfmtNewlineMode newlineMode = LogfmtNewlineMode.visual,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    encodeRecord: (record) =>
+        encodeLogfmtRecord(record, newlineMode: newlineMode),
     resource: _FileResource.open(path, append: append, onError: onError),
     flushOn: flushOn,
     name: name,
@@ -40,14 +101,14 @@ final class FileLogger extends Logger {
 
   FileLogger._(
     this._core, {
-    required this._jsonEncoder,
+    required this._encodeRecord,
     required this._resource,
     required this._flushOn,
     super.name,
   });
 
   final LoggerCore _core;
-  final JsonEncoder _jsonEncoder;
+  final String Function(Record record) _encodeRecord;
   final _FileResource _resource;
   final Level? _flushOn;
 
@@ -79,7 +140,7 @@ final class FileLogger extends Logger {
     );
     final String frame;
     try {
-      frame = '${_jsonEncoder.convert(machineRecordToValueTree(record))}\n';
+      frame = '${_encodeRecord(record)}\n';
     } catch (outputError, outputStackTrace) {
       _resource._report(outputError, outputStackTrace);
       return;
@@ -109,7 +170,7 @@ final class FileLogger extends Logger {
   @override
   FileLogger withAttrs(Map<String, Object?> attrs) => FileLogger._(
     _core.derive(attrs),
-    jsonEncoder: _jsonEncoder,
+    encodeRecord: _encodeRecord,
     resource: _resource,
     flushOn: _flushOn,
     name: name,

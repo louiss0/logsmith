@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -179,6 +180,226 @@ void main() {
     );
   });
 
+  group('FileLogger text output', () {
+    test(
+      'singleLine escapes embedded newlines and emits one physical line',
+      () async {
+        final file = File(path('text-single.log'));
+        final logger = FileLogger.text(file.path, name: 'billing');
+
+        logger.info('first\nsecond', attrs: {'note': 'a\nb', 'plain': 'value'});
+        await logger.close();
+
+        final text = file.readAsStringSync();
+        expect(text, endsWith('\n'));
+        final line = text.substring(0, text.length - 1);
+        expect(line, isNot(contains('\n')));
+        expect(line, startsWith(' INFO  in billing '));
+        expect(line, contains(r'first\nsecond'));
+        expect(line, contains(r'note=a\nb'));
+        expect(line, contains('plain=value'));
+      },
+    );
+
+    test(
+      'multiline preserves multiline content with visual continuations',
+      () async {
+        final file = File(path('text-multiline.log'));
+        final logger = FileLogger.text(
+          file.path,
+          name: 'billing',
+          layout: FileTextLayout.multiline,
+        );
+
+        logger.info(
+          'first\nsecond',
+          attrs: {
+            'note': 'a\nb',
+            'link': Uri.parse('https://example.test/receipt'),
+          },
+        );
+        await logger.close();
+
+        final lines = file.readAsLinesSync();
+        expect(lines, hasLength(6));
+        expect(lines[0], startsWith(' INFO  in billing '));
+        expect(lines[0], endsWith(' first'));
+        expect(lines[1], '  │ second');
+        expect(lines[2], '  │ with');
+        expect(lines[3], '  │ note=a');
+        expect(lines[4], '  │ b');
+        expect(lines[5], '  │ link=https://example.test/receipt');
+        expect(file.readAsStringSync(), isNot(contains('\x1b')));
+      },
+    );
+
+    test(
+      'preserves metadata, errors, attrs, and shared lifecycle behavior',
+      () async {
+        final file = File(path('text-metadata.log'));
+        final logger = FileLogger.text(
+          file.path,
+          name: 'worker',
+          captureCaller: true,
+          captureIsolate: true,
+          zoneAttrs: {'request_id': #requestId},
+        );
+        final derived = logger.withAttrs({'service': 'billing'});
+
+        runZoned(() {
+          derived.error(
+            'failed',
+            attrs: {'shared': 'call-site'},
+            error: const FormatException('bad input'),
+          );
+        }, zoneValues: {#requestId: 'r-1'});
+        await derived.close();
+
+        final frame = file.readAsStringSync();
+        for (final fragment in [
+          ' ERROR  in worker ',
+          'with',
+          'request_id=r-1',
+          'service=billing',
+          'shared=call-site',
+          'on ',
+          'FormatException',
+          'bad input',
+          '#0',
+          'at ',
+        ]) {
+          expect(frame, contains(fragment));
+        }
+        expect(() => logger.info('after close'), throwsStateError);
+      },
+    );
+  });
+
+  group('FileLogger logfmt output', () {
+    test(
+      'visual mode uses machine-compatible continuations by default',
+      () async {
+        final file = File(path('visual.logfmt'));
+        final newline = String.fromCharCode(10);
+        final backslash = String.fromCharCode(92);
+        final logger = FileLogger.logfmt(file.path, name: 'billing');
+
+        logger.info(
+          'first${newline}second',
+          attrs: {
+            'newline': 'a${newline}b',
+            'literalBackslashN': 'literal${backslash}nvalue',
+            'nested': {'count': 2},
+            'nothing': null,
+          },
+        );
+        await logger.close();
+
+        final frame = file.readAsStringSync();
+        expect(frame, endsWith('\n'));
+        for (final fragment in [
+          'level=INFO levelValue=0',
+          'name=billing',
+          'message="first$newline  │ second"',
+          'attrs.newline="a$newline  │ b"',
+          'attrs.literalBackslashN="literal$backslash$backslash'
+              'nvalue"',
+          'attrs.nested.count=2',
+          'attrs.nothing=null',
+        ]) {
+          expect(frame, contains(fragment));
+        }
+      },
+    );
+
+    test(
+      'escaped newline mode keeps each event on one physical line',
+      () async {
+        final file = File(path('escaped.logfmt'));
+        final logger = FileLogger.logfmt(
+          file.path,
+          newlineMode: LogfmtNewlineMode.escaped,
+        );
+
+        logger.info('first\nsecond', attrs: {'newline': 'a\nb'});
+        await logger.close();
+
+        final frame = file.readAsStringSync();
+        expect(frame, endsWith('\n'));
+        final line = frame.substring(0, frame.length - 1);
+        expect(line, isNot(contains('\n')));
+        expect(line, contains(r'message="first\nsecond"'));
+        expect(line, contains(r'attrs.newline="a\nb"'));
+        expect(line, isNot(contains('  │ ')));
+      },
+    );
+
+    test(
+      'raw newline mode emits literal newlines without visual markers',
+      () async {
+        final file = File(path('raw.logfmt'));
+        final newline = String.fromCharCode(10);
+        final logger = FileLogger.logfmt(
+          file.path,
+          newlineMode: LogfmtNewlineMode.raw,
+        );
+
+        logger.info('first\nsecond', attrs: {'newline': 'a\nb'});
+        await logger.close();
+
+        final frame = file.readAsStringSync();
+        expect(frame, contains('message="first${newline}second"'));
+        expect(frame, contains('attrs.newline="a${newline}b"'));
+        expect(frame, isNot(contains('$newline  │ ')));
+        expect(file.readAsLinesSync(), hasLength(3));
+      },
+    );
+
+    test(
+      'uses the machine schema for metadata, errors, and derived attrs',
+      () async {
+        final file = File(path('metadata.logfmt'));
+        final logger = FileLogger.logfmt(
+          file.path,
+          name: 'worker',
+          newlineMode: LogfmtNewlineMode.escaped,
+          captureCaller: true,
+          captureIsolate: true,
+          zoneAttrs: {'request_id': #requestId},
+        );
+        final derived = logger.withAttrs({
+          'service': 'billing',
+          'shared': 'persistent',
+        });
+
+        runZoned(() {
+          derived.error(
+            'failed',
+            attrs: {'shared': 'call-site'},
+            error: const FormatException('bad input'),
+          );
+        }, zoneValues: {#requestId: 'r-1'});
+        await derived.close();
+
+        final frame = file.readAsStringSync();
+        for (final fragment in [
+          'level=ERROR levelValue=8',
+          'message=failed',
+          'name=worker',
+          'attrs.request_id=r-1',
+          'attrs.service=billing',
+          'attrs.shared=call-site',
+          'error="FormatException: bad input"',
+          'stackTrace="',
+          'caller=',
+          'isolate.id=',
+        ]) {
+          expect(frame, contains(fragment));
+        }
+      },
+    );
+  });
+
   group('FileLogger lifecycle and ordering', () {
     test(
       'flush is awaitable before close and post-close flush is a no-op',
@@ -208,6 +429,55 @@ void main() {
         expect(() => logger.info('after close'), throwsStateError);
       },
     );
+
+    test(
+      'text and logfmt constructors preserve append and truncate behavior',
+      () async {
+        final textFile = File(path('text-append.log'));
+        textFile.writeAsStringSync('pre-existing\n');
+        final appendingText = FileLogger.text(textFile.path);
+        appendingText.info('appended');
+        await appendingText.close();
+        expect(textFile.readAsStringSync(), startsWith('pre-existing\n'));
+
+        final logfmtFile = File(path('logfmt-truncate.logfmt'));
+        logfmtFile.writeAsStringSync('pre-existing\n');
+        final truncatingLogfmt = FileLogger.logfmt(
+          logfmtFile.path,
+          append: false,
+        );
+        expect(logfmtFile.readAsStringSync(), isEmpty);
+        truncatingLogfmt.info('replacement');
+        await truncatingLogfmt.close();
+        expect(logfmtFile.readAsStringSync(), startsWith('level=INFO '));
+        expect(logfmtFile.readAsStringSync(), contains('message=replacement'));
+      },
+    );
+
+    test('withAttrs preserves text layout and logfmt newline mode', () async {
+      final textFile = File(path('derived-text.log'));
+      final textBase = FileLogger.text(
+        textFile.path,
+        layout: FileTextLayout.multiline,
+      );
+      final textDerived = textBase.withAttrs({'derived': true});
+      textDerived.info('first\nsecond');
+      await textDerived.close();
+      expect(textFile.readAsStringSync(), contains('\n  │ second'));
+      expect(() => textBase.info('closed'), throwsStateError);
+
+      final logfmtFile = File(path('derived.logfmt'));
+      final logfmtBase = FileLogger.logfmt(
+        logfmtFile.path,
+        newlineMode: LogfmtNewlineMode.raw,
+      );
+      final logfmtDerived = logfmtBase.withAttrs({'derived': true});
+      logfmtDerived.info('first\nsecond');
+      await logfmtDerived.close();
+      expect(logfmtFile.readAsStringSync(), contains('first\nsecond'));
+      expect(logfmtFile.readAsStringSync(), isNot(contains('\n  │ ')));
+      expect(() => logfmtBase.info('closed'), throwsStateError);
+    });
 
     test('withAttrs shares the underlying file resource and closing one closes all', () async {
       final file = File(path('shared.jsonl'));
@@ -264,6 +534,40 @@ void main() {
   });
 
   group('FileLogger error containment', () {
+    test(
+      'text and logfmt serialization failures are contained and reported',
+      () async {
+        final textFile = File(path('text-serialization-error.log'));
+        final logfmtFile = File(path('logfmt-serialization-error.logfmt'));
+        final textErrors = <Object>[];
+        final logfmtErrors = <Object>[];
+        final textLogger = FileLogger.text(
+          textFile.path,
+          onError: (error, stackTrace) => textErrors.add(error),
+        );
+        final logfmtLogger = FileLogger.logfmt(
+          logfmtFile.path,
+          onError: (error, stackTrace) => logfmtErrors.add(error),
+        );
+
+        expect(
+          () => textLogger.info('dropped', error: ThrowingToString()),
+          returnsNormally,
+        );
+        expect(
+          () => logfmtLogger.info('dropped', error: ThrowingToString()),
+          returnsNormally,
+        );
+        await textLogger.close();
+        await logfmtLogger.close();
+
+        expect(textErrors, isNotEmpty);
+        expect(logfmtErrors, isNotEmpty);
+        expect(textFile.readAsStringSync(), isEmpty);
+        expect(logfmtFile.readAsStringSync(), isEmpty);
+      },
+    );
+
     test(
       'invalid attrs remain programmer errors and produce no output',
       () async {
