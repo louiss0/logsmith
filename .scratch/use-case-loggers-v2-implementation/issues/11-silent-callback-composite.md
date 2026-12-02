@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] SilentLogger accepts and validates events without output or I/O and has no extra configuration surface.
