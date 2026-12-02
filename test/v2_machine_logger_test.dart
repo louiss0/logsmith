@@ -155,7 +155,16 @@ void main() {
     test(
       'validates jsonIndent and emits explicit multiline JSON when non-null',
       () {
-        expect(() => MachineLogger(jsonIndent: -1), throwsArgumentError);
+        expect(
+          () => MachineLogger(jsonIndent: -1),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.name,
+              'name',
+              'jsonIndent',
+            ),
+          ),
+        );
 
         final stdout = RecordingSink();
         final stderr = RecordingSink();

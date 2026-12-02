@@ -4,14 +4,12 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../level.dart';
-import 'document_encoders.dart';
 import 'file_text_encoder.dart';
 import 'logger.dart';
 import 'logger_core.dart';
 import 'logfmt_encoder.dart';
-import 'mace_file_encoder.dart';
-import 'machine_schema.dart';
 import 'record.dart';
+import 'serialization.dart';
 
 final _fileClockKey = Object();
 
@@ -130,22 +128,31 @@ final class FileLogger extends Logger {
     bool captureCaller = false,
     bool captureIsolate = false,
     Map<String, Object?> zoneAttrs = const {},
-  }) => FileLogger._(
-    LoggerCore(
-      captureCaller: captureCaller,
-      captureIsolate: captureIsolate,
-      zoneAttrs: zoneAttrs,
-    ),
-    eventEncoder: _jsonEventEncoder(_jsonEncoderFor(jsonIndent)),
-    resource: _FileResource.open(
-      path,
-      rotation,
-      append: append,
-      onError: onError,
-    ),
-    flushOn: flushOn,
-    name: name,
-  );
+  }) {
+    if (jsonIndent != null && jsonIndent < 0) {
+      throw ArgumentError.value(
+        jsonIndent,
+        'jsonIndent',
+        'must be nonnegative',
+      );
+    }
+    return FileLogger._(
+      LoggerCore(
+        captureCaller: captureCaller,
+        captureIsolate: captureIsolate,
+        zoneAttrs: zoneAttrs,
+      ),
+      eventEncoder: JsonRecordSerializer(indent: jsonIndent).encode,
+      resource: _FileResource.open(
+        path,
+        rotation,
+        append: append,
+        onError: onError,
+      ),
+      flushOn: flushOn,
+      name: name,
+    );
+  }
 
   /// Creates a fully plain text file logger opened eagerly at [path].
   ///
@@ -168,7 +175,7 @@ final class FileLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    eventEncoder: (record) => '${encodeFileTextRecord(record, layout)}\n',
+    eventEncoder: TextRecordSerializer(layout: layout).encode,
     resource: _FileResource.open(
       path,
       rotation,
@@ -201,8 +208,7 @@ final class FileLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    eventEncoder: (record) =>
-        '${encodeLogfmtRecord(record, newlineMode: newlineMode)}\n',
+    eventEncoder: LogfmtRecordSerializer(newlineMode: newlineMode).encode,
     resource: _FileResource.open(
       path,
       rotation,
@@ -233,7 +239,7 @@ final class FileLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    eventEncoder: encodeYamlFileEvent,
+    eventEncoder: const YamlRecordSerializer().encode,
     resource: _FileResource.open(
       path,
       rotation,
@@ -264,7 +270,7 @@ final class FileLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    eventEncoder: encodeTomlFileEvent,
+    eventEncoder: const TomlRecordSerializer().encode,
     resource: _FileResource.open(
       path,
       rotation,
@@ -296,7 +302,7 @@ final class FileLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    eventEncoder: encodeMaceFileEvent,
+    eventEncoder: const MaceRecordSerializer().encode,
     resource: _FileResource.open(
       path,
       rotation,
@@ -319,16 +325,6 @@ final class FileLogger extends Logger {
   final _FileEventEncoder _eventEncoder;
   final _FileResource _resource;
   final Level? _flushOn;
-
-  static JsonEncoder _jsonEncoderFor(int? indent) {
-    if (indent != null && indent < 0) {
-      throw ArgumentError.value(indent, 'jsonIndent', 'must be nonnegative');
-    }
-    return JsonEncoder.withIndent(indent == null ? null : ' ' * indent);
-  }
-
-  static _FileEventEncoder _jsonEventEncoder(JsonEncoder encoder) =>
-      (record) => '${encoder.convert(machineRecordToValueTree(record))}\n';
 
   @override
   void log(

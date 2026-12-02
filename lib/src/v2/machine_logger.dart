@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import '../level.dart';
 import 'logger.dart';
 import 'logger_core.dart';
-import 'logfmt_encoder.dart';
-import 'machine_schema.dart';
 import 'record.dart';
+import 'serialization.dart';
 
 export 'machine_schema.dart' show machineRecordToValueTree;
 
@@ -41,15 +39,20 @@ final class MachineLogger extends Logger {
     bool captureIsolate = false,
     Map<String, Object?> zoneAttrs = const {},
   }) {
-    final jsonEncoder = _jsonEncoderFor(jsonIndent);
+    if (jsonIndent != null && jsonIndent < 0) {
+      throw ArgumentError.value(
+        jsonIndent,
+        'jsonIndent',
+        'must be nonnegative',
+      );
+    }
     return MachineLogger._(
       LoggerCore(
         captureCaller: captureCaller,
         captureIsolate: captureIsolate,
         zoneAttrs: zoneAttrs,
       ),
-      encodeRecord: (record) =>
-          jsonEncoder.convert(machineRecordToValueTree(record)),
+      encodeRecord: JsonRecordSerializer(indent: jsonIndent).encode,
       stderrThreshold: stderrThreshold,
       stdout: _zoneSink(_stdoutSinkKey) ?? stdout,
       stderr: _zoneSink(_stderrSinkKey) ?? stderr,
@@ -73,7 +76,7 @@ final class MachineLogger extends Logger {
       captureIsolate: captureIsolate,
       zoneAttrs: zoneAttrs,
     ),
-    encodeRecord: encodeLogfmtRecord,
+    encodeRecord: const LogfmtRecordSerializer().encode,
     stderrThreshold: stderrThreshold,
     stdout: _zoneSink(_stdoutSinkKey) ?? stdout,
     stderr: _zoneSink(_stderrSinkKey) ?? stderr,
@@ -100,13 +103,6 @@ final class MachineLogger extends Logger {
     return sink is StringSink ? sink : null;
   }
 
-  static JsonEncoder _jsonEncoderFor(int? indent) {
-    if (indent != null && indent < 0) {
-      throw ArgumentError.value(indent, 'jsonIndent', 'must be nonnegative');
-    }
-    return JsonEncoder.withIndent(indent == null ? null : ' ' * indent);
-  }
-
   @override
   void log(
     Level level,
@@ -125,7 +121,7 @@ final class MachineLogger extends Logger {
     );
     try {
       final target = _targetFor(record);
-      target.write('${_encodeRecord(record)}\n');
+      target.write(_encodeRecord(record));
     } catch (error) {
       _reportOutputFailure(error, _stderr);
     }

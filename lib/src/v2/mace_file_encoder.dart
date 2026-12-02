@@ -1,4 +1,4 @@
-import 'machine_logger.dart' show machineRecordToValueTree;
+import 'machine_schema.dart';
 import 'record.dart';
 
 /// Encodes one event as a canonical multiline Mace document frame.

@@ -130,7 +130,13 @@ void main() {
     test('rejects negative jsonIndent as a programmer error', () {
       expect(
         () => FileLogger(path('invalid-indent.jsonl'), jsonIndent: -1),
-        throwsArgumentError,
+        throwsA(
+          isA<ArgumentError>().having(
+            (error) => error.name,
+            'name',
+            'jsonIndent',
+          ),
+        ),
       );
     });
 

@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 05, 08
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] The advanced import exposes serialization utilities covering text, JSON, logfmt, YAML, TOML, and Mace behavior.
