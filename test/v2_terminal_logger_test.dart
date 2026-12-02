@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:logsmith/logsmith.dart' show stripAnsi, TerminalCapabilities;
+import 'package:logsmith/src/color.dart' show stripAnsi, TerminalCapabilities;
 import 'package:logsmith/src/v2/terminal_logger.dart';
-import 'package:logsmith/v2.dart';
+import 'package:logsmith/logsmith.dart';
 import 'package:test/test.dart';
 
 final class RecordingSink implements StringSink {

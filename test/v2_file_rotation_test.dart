@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:logsmith/src/v2/file_logger.dart';
-import 'package:logsmith/v2.dart';
+import 'package:logsmith/logsmith.dart';
 import 'package:mace_dart/mace_dart.dart' as mace;
 import 'package:test/test.dart';
 import 'package:toml/toml.dart';

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:logsmith/logsmith.dart';
+import 'package:logsmith/serialization.dart' as serialization;
 import 'package:test/test.dart';
 
 void _captureAndSend(SendPort sendPort) {
@@ -45,15 +46,15 @@ void main() {
   });
 
   test('structured output carries isolate identity as data', () {
-    const emitter = Emitter();
     final record = Record(
       time: DateTime.utc(2026),
       level: Level.info,
       message: 'hello',
       isolate: const IsolateIdentity(id: 7, vmId: 'isolates/7', name: 'worker'),
-      kind: LoggerKind.singleLine,
     );
-    final decoded = jsonDecode(emitter.json(record)) as Map<String, Object?>;
+    final decoded = jsonDecode(
+      serialization.JsonRecordSerializer().encode(record),
+    ) as Map<String, Object?>;
     expect(decoded['isolate'], {
       'id': 7,
       'vmId': 'isolates/7',

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:logsmith/src/v2/logger_core.dart';
-import 'package:logsmith/v2.dart';
+import 'package:logsmith/logsmith.dart';
 import 'package:test/test.dart';
 
 /// Test-only in-memory implementation using the shared v2 record machinery.

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:logsmith/v2.dart';
+import 'package:logsmith/logsmith.dart';
 import 'package:mace_dart/mace_dart.dart' as mace;
 import 'package:test/test.dart';
 import 'package:toml/toml.dart';

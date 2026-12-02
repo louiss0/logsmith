@@ -1,19 +1,30 @@
-/// logsmith — a declarative structured-logging library for Dart.
+/// logsmith — use-case-oriented structured logging for Dart.
+///
+/// This is the primary v2 API. Advanced record serialization utilities are
+/// available separately from `package:logsmith/serialization.dart`.
 library;
 
 export 'src/border_theme.dart';
-export 'src/color.dart';
-export 'src/emitter.dart';
-export 'src/handler.dart';
+export 'src/color.dart' show Color, ColorProfile;
 export 'src/isolate_identity.dart';
+export 'src/level.dart';
 export 'src/style.dart';
 export 'src/theme.dart';
 export 'src/themes.dart';
-export 'src/level.dart';
-export 'src/logger.dart';
-export 'src/logger_kind.dart';
-export 'src/mace_encoder.dart';
-export 'src/record.dart';
-export 'src/record_aware_sink.dart';
-export 'src/sinks.dart';
-export 'src/stream_policy.dart';
+export 'src/v2/adapters.dart'
+    show
+        AsyncErrorHandler,
+        AsyncLogger,
+        CallbackErrorHandler,
+        CallbackLogger,
+        CompositeLogger,
+        SilentLogger;
+export 'src/v2/file_logger.dart'
+    show FileErrorHandler, FileLogger, FileRotation, FileTimeRotationMode;
+export 'src/v2/file_text_encoder.dart' show FileTextLayout;
+export 'src/v2/logger.dart';
+export 'src/v2/logfmt_encoder.dart' show LogfmtNewlineMode;
+export 'src/v2/machine_logger.dart' show MachineLogger;
+export 'src/v2/record.dart';
+export 'src/v2/terminal_logger.dart'
+    show TerminalColorMode, TerminalLogger, TerminalThemeMode;

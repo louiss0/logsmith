@@ -1,0 +1,186 @@
+import 'dart:io';
+
+import 'package:logsmith/logsmith.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('primary public API', () {
+    test(
+      'exports the v2 logging interface, loggers, adapters, and configuration',
+      () async {
+        Logger logger = SilentLogger(name: 'quiet');
+        logger = logger.withAttrs({'component': 'test'});
+        logger.info(
+          'accepted',
+          attrs: {'ok': true},
+          error: StateError('contained'),
+          stackTrace: StackTrace.current,
+        );
+
+        final record = Record(
+          time: DateTime.utc(2026, 1, 2),
+          level: Level.info,
+          message: 'domain event',
+          attrs: {'nullValue': null},
+          isolate: const IsolateIdentity(id: 1, name: 'test'),
+        );
+        expect(record.attrs, {'nullValue': null});
+        expect(record.isolate?.displayName, 'test#1');
+
+        final callback = CallbackLogger((_) {}, name: 'callback');
+        final composite = CompositeLogger([callback]);
+        final async = AsyncLogger(composite, capacity: 2);
+        async.debug('queued');
+        await async.close();
+
+        final constructorTearOffs = <Object>[
+          TerminalLogger.singleLine,
+          TerminalLogger.multiline,
+          TerminalLogger.boxed,
+          MachineLogger.new,
+          MachineLogger.logfmt,
+          FileLogger.new,
+          FileLogger.text,
+          FileLogger.logfmt,
+          FileLogger.yaml,
+          FileLogger.toml,
+          FileLogger.mace,
+        ];
+        expect(constructorTearOffs, hasLength(11));
+
+        expect(Level.success.value, 0);
+        expect(const Level.custom(2, 'NOTICE').name, 'NOTICE');
+        expect(TerminalThemeMode.adaptive, isA<TerminalThemeMode>());
+        expect(TerminalColorMode.auto, isA<TerminalColorMode>());
+        expect(FileTextLayout.singleLine, isA<FileTextLayout>());
+        expect(LogfmtNewlineMode.visual, isA<LogfmtNewlineMode>());
+        expect(FileTimeRotationMode.aligned, isA<FileTimeRotationMode>());
+        expect(FileRotation.size(maxBytes: 1024), isA<FileRotation>());
+        expect(
+          FileRotation.time(period: const Duration(hours: 1)),
+          isA<FileRotation>(),
+        );
+
+        const themeTypes = <Type>[
+          Theme,
+          ThemePair,
+          BorderTheme,
+          Style,
+          Color,
+          AccentPalette,
+          LevelBadge,
+          ValueStyles,
+          ErrorStyles,
+        ];
+        expect(themeTypes, hasLength(9));
+        expect(ThemeVariant.dark, isA<ThemeVariant>());
+        expect(ColorProfile.ansi16, isA<ColorProfile>());
+        expect(Themes.catppuccinMocha, isA<Theme>());
+      },
+    );
+
+    test('does not export v1 pipeline machinery, global logging, or serialization internals', () async {
+      final dir = Directory('.public_api_export_probe_$pid')..createSync();
+      try {
+        final forbidden = File(
+          '${dir.path}${Platform.pathSeparator}forbidden.dart',
+        );
+        forbidden.writeAsStringSync(r'''
+import 'package:logsmith/logsmith.dart';
+
+void main() {
+  Handler? handler;
+  StreamPolicy? policy;
+  FileSink? fileSink;
+  RotatingFileSink? rotatingFileSink;
+  AnsiSink? ansiSink;
+  RecordAwareSink? recordAwareSink;
+  AsyncHandler? asyncHandler;
+  Emitter? emitter;
+  LoggerKind? kind;
+  ColorPolicy? colorPolicy;
+  TerminalCapabilities? terminalCapabilities;
+  JsonRecordSerializer? jsonSerializer;
+  RecordSerializer? recordSerializer;
+  final logger = defaultLogger;
+  trace('top level');
+  debug('top level');
+  info('top level');
+  success('top level');
+  warning('top level');
+  error('top level');
+  fatal('top level');
+  print('$handler$policy$fileSink$rotatingFileSink$ansiSink'
+      '$recordAwareSink$asyncHandler$emitter$kind$colorPolicy'
+      '$terminalCapabilities$jsonSerializer$recordSerializer$logger');
+}
+''');
+
+        final temporaryV2 = File(
+          '${dir.path}${Platform.pathSeparator}temporary_v2.dart',
+        );
+        temporaryV2.writeAsStringSync(
+          "import 'package:logsmith/v2.dart';\nvoid main() {}\n",
+        );
+
+        final forbiddenResult = await Process.run('dart', [
+          'analyze',
+          forbidden.path,
+        ]);
+        final forbiddenOutput =
+            '${forbiddenResult.stdout}\n${forbiddenResult.stderr}';
+        expect(forbiddenResult.exitCode, isNot(0));
+        for (final symbol in [
+          'Handler',
+          'StreamPolicy',
+          'FileSink',
+          'RotatingFileSink',
+          'AnsiSink',
+          'RecordAwareSink',
+          'AsyncHandler',
+          'Emitter',
+          'LoggerKind',
+          'ColorPolicy',
+          'TerminalCapabilities',
+          'JsonRecordSerializer',
+          'RecordSerializer',
+        ]) {
+          expect(
+            forbiddenOutput,
+            contains("Undefined class '$symbol'"),
+            reason: '$symbol must not be exported',
+          );
+        }
+        expect(forbiddenOutput, contains("Undefined name 'defaultLogger'"));
+        for (final symbol in [
+          'trace',
+          'debug',
+          'info',
+          'success',
+          'warning',
+          'error',
+          'fatal',
+        ]) {
+          expect(
+            forbiddenOutput,
+            anyOf(
+              contains("Undefined name '$symbol'"),
+              contains("The function '$symbol' isn't defined"),
+            ),
+            reason: '$symbol must not be exported',
+          );
+        }
+
+        final v2Result = await Process.run('dart', [
+          'analyze',
+          temporaryV2.path,
+        ]);
+        final v2Output = '${v2Result.stdout}\n${v2Result.stderr}';
+        expect(v2Result.exitCode, isNot(0));
+        expect(v2Output, contains('package:logsmith/v2.dart'));
+      } finally {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      }
+    });
+  });
+}

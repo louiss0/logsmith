@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:logsmith/src/v2/adapters.dart';
-import 'package:logsmith/v2.dart';
+import 'package:logsmith/logsmith.dart';
 import 'package:test/test.dart';
 
 final class RecordingSink implements StringSink {

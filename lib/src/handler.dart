@@ -19,10 +19,9 @@ import 'themes.dart';
 /// throw into app code (spec §5 failure model).
 typedef SinkErrorHandler = void Function(Object error, StackTrace stackTrace);
 
-/// The single sink-error reporting path shared by [Handler] and the
-/// sinks in `sinks.dart` (spec §5 failure model: sink errors never
-/// throw into app code). Reports through [onSinkError] when given,
-/// else writes a fallback line to stderr.
+/// The single sink-error reporting path shared by internal output machinery
+/// (spec §5 failure model: sink errors never throw into app code). Reports
+/// through [onSinkError] when given, else writes a fallback line to stderr.
 ///
 /// Internal to the package — not part of the stable API surface.
 void reportSinkError(

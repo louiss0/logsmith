@@ -1,3 +1,0 @@
-level=SUCCESS time=2026-02-03T04:05:06.000Z message="charged
-  │ receipt ready" name=billing attrs.amount=19.99 attrs.paid=true attrs.customer.id=42 attrs.customer.note="hello
-  │ world" attrs.tags="[\"api\",\"priority\"]" attrs.quote="a=\"b\"" attrs.elapsed=1500 attrs.url=https://example.com/receipt caller=checkout.dart:12

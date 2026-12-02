@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:logsmith/logsmith.dart';
+import 'package:logsmith/src/color.dart' show AnsiSink, ColorPolicy, stripAnsi;
 import 'package:test/test.dart';
 
 void main() {
