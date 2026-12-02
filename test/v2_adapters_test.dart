@@ -31,12 +31,14 @@ final class SpyLogger extends Logger {
     super.name,
     this.throwOnLog = false,
     this.throwOnFlush = false,
+    this.throwOnClose = false,
   });
 
   final String label;
   final List<String> events;
   final bool throwOnLog;
   final bool throwOnFlush;
+  final bool throwOnClose;
   int flushCalls = 0;
   int closeCalls = 0;
 
@@ -59,6 +61,7 @@ final class SpyLogger extends Logger {
     name: name,
     throwOnLog: throwOnLog,
     throwOnFlush: throwOnFlush,
+    throwOnClose: throwOnClose,
   );
 
   Future<void> flush() async {
@@ -70,6 +73,7 @@ final class SpyLogger extends Logger {
   Future<void> close() async {
     closeCalls++;
     events.add('close:$label');
+    if (throwOnClose) throw StateError('close failed: $label');
   }
 }
 
@@ -387,5 +391,285 @@ void main() {
       expect(failing.flushCalls, 1);
       expect(last.flushCalls, 1);
     });
+  });
+
+  group('AsyncLogger', () {
+    test(
+      'validates positive capacity and preserves the inner logger name',
+      () async {
+        final records = <Record>[];
+        final inner = CallbackLogger(records.add, name: 'inner');
+
+        expect(() => AsyncLogger(inner, capacity: 0), throwsArgumentError);
+        expect(() => AsyncLogger(inner, capacity: -1), throwsArgumentError);
+        final logger = AsyncLogger(inner, capacity: 1);
+
+        logger.info('named');
+        await logger.flush();
+
+        expect(logger.name, 'inner');
+        expect(records.single.name, 'inner');
+        await logger.close();
+      },
+    );
+
+    test(
+      'delivers events in accepted order off the logging call path',
+      () async {
+        final records = <Record>[];
+        final logger = AsyncLogger(CallbackLogger(records.add));
+
+        logger.info('first');
+        logger.warning('second');
+
+        expect(records, isEmpty);
+        await logger.flush();
+
+        expect(records.map((record) => record.message), ['first', 'second']);
+        expect(records.map((record) => record.level), [
+          Level.info,
+          Level.warning,
+        ]);
+        await logger.close();
+      },
+    );
+
+    test('drops the oldest event when full and reports every drop', () async {
+      final records = <Record>[];
+      final reported = <(Object, StackTrace)>[];
+      final logger = AsyncLogger(
+        CallbackLogger(records.add),
+        capacity: 2,
+        onError: (error, stackTrace) => reported.add((error, stackTrace)),
+      );
+
+      for (var i = 0; i < 4; i++) {
+        logger.info('m$i');
+      }
+      await logger.flush();
+
+      expect(records.map((record) => record.message), ['m2', 'm3']);
+      expect(reported, hasLength(2));
+      for (final (error, stackTrace) in reported) {
+        expect(error, isA<StateError>());
+        expect(error.toString(), contains('dropped oldest record'));
+        expect(stackTrace, isA<StackTrace>());
+      }
+      await logger.close();
+    });
+
+    test('fatal records drain queued events synchronously', () {
+      final records = <Record>[];
+      final logger = AsyncLogger(CallbackLogger(records.add));
+
+      logger.info('queued');
+      logger.fatal('dying');
+
+      expect(records.map((record) => record.message), ['queued', 'dying']);
+    });
+
+    test(
+      'close drains queued events and closes the inner logger when possible',
+      () async {
+        final events = <String>[];
+        final inner = SpyLogger('spy', events);
+        final logger = AsyncLogger(inner);
+
+        logger.info('queued');
+        await logger.close();
+
+        expect(events, ['log:spy', 'close:spy']);
+        expect(inner.closeCalls, 1);
+      },
+    );
+
+    test('close is idempotent', () async {
+      final events = <String>[];
+      final inner = SpyLogger('spy', events);
+      final logger = AsyncLogger(inner);
+
+      await logger.close();
+      await logger.close();
+
+      expect(inner.closeCalls, 1);
+    });
+
+    test(
+      'contains inner close failures and reports them through onError',
+      () async {
+        final events = <String>[];
+        final reported = <(Object, StackTrace)>[];
+        final logger = AsyncLogger(
+          SpyLogger('spy', events, throwOnClose: true),
+          onError: (error, stackTrace) => reported.add((error, stackTrace)),
+        );
+
+        await expectLater(logger.close(), completes);
+
+        expect(events, ['close:spy']);
+        expect(reported, hasLength(1));
+        expect(reported.single.$1.toString(), contains('close failed: spy'));
+        expect(reported.single.$2, isA<StackTrace>());
+      },
+    );
+
+    test('logging after close drops the event and reports it', () async {
+      final events = <String>[];
+      final reported = <Object>[];
+      final inner = SpyLogger('spy', events);
+      final logger = AsyncLogger(
+        inner,
+        onError: (error, stackTrace) => reported.add(error),
+      );
+
+      await logger.close();
+      expect(() => logger.info('after close'), returnsNormally);
+
+      expect(events, ['close:spy']);
+      expect(reported, hasLength(1));
+      expect(reported.single, isA<StateError>());
+      expect(reported.single.toString(), contains('async logger is closed'));
+    });
+
+    test(
+      'contains inner delivery failures and reports them through onError',
+      () async {
+        final events = <String>[];
+        final reported = <(Object, StackTrace)>[];
+        final logger = AsyncLogger(
+          SpyLogger('spy', events, throwOnLog: true),
+          onError: (error, stackTrace) => reported.add((error, stackTrace)),
+        );
+
+        logger.info('dropped');
+        await expectLater(logger.flush(), completes);
+
+        expect(events, ['log:spy']);
+        expect(reported, hasLength(1));
+        expect(reported.single.$1.toString(), contains('log failed: spy'));
+        expect(reported.single.$2, isA<StackTrace>());
+        await logger.close();
+      },
+    );
+
+    test('withAttrs preserves capacity, error behavior, inner naming, and persistent attrs', () async {
+      final records = <Record>[];
+      final reported = <Object>[];
+      final base = AsyncLogger(
+        CallbackLogger(records.add, name: 'inner'),
+        capacity: 1,
+        onError: (error, stackTrace) => reported.add(error),
+      );
+
+      final derived = base.withAttrs({'service': 'billing', 'shared': 'base'});
+      derived.info('dropped', attrs: {'shared': 'call'});
+      derived.info('kept', attrs: {'shared': 'call'});
+      await derived.flush();
+
+      expect(derived, isA<AsyncLogger>());
+      expect(derived, isNot(same(base)));
+      expect(records.map((record) => record.message), ['kept']);
+      expect(records.single.name, 'inner');
+      expect(records.single.attrs, {'service': 'billing', 'shared': 'call'});
+      expect(reported, hasLength(1));
+      await derived.close();
+    });
+
+    test(
+      'withAttrs shares the bounded delivery queue across derived loggers',
+      () async {
+        final records = <Record>[];
+        final reported = <Object>[];
+        final base = AsyncLogger(
+          CallbackLogger(records.add),
+          capacity: 1,
+          onError: (error, stackTrace) => reported.add(error),
+        );
+        final derived = base.withAttrs({'service': 'billing'});
+
+        base.info('base event');
+        derived.info('derived event');
+        await derived.flush();
+
+        expect(records.map((record) => record.message), ['derived event']);
+        expect(records.single.attrs, {'service': 'billing'});
+        expect(reported, hasLength(1));
+        await base.close();
+      },
+    );
+
+    test('closing a derived logger closes the shared original inner lifecycle once', () async {
+      final events = <String>[];
+      final inner = SpyLogger('spy', events);
+      final base = AsyncLogger(inner);
+      final derived = base.withAttrs({'service': 'billing'});
+
+      await derived.close();
+
+      expect(inner.closeCalls, 1);
+    });
+
+    test('validates attrs at the withAttrs boundary', () {
+      final logger = AsyncLogger(SpyLogger('spy', <String>[]));
+
+      expect(() => logger.withAttrs({'bad': Object()}), throwsArgumentError);
+    });
+
+    test('validates and snapshots attrs at acceptance time', () async {
+      final records = <Record>[];
+      final logger = AsyncLogger(CallbackLogger(records.add));
+      final nested = {'count': 1};
+      final attrs = <String, Object?>{'nested': nested, 'null_value': null};
+
+      expect(
+        () => logger.info('bad', attrs: {'bad': Object()}),
+        throwsArgumentError,
+      );
+      logger.info('snapshot', attrs: attrs);
+      attrs['later'] = 'mutation';
+      nested['count'] = 2;
+      await logger.flush();
+
+      expect(records, hasLength(1));
+      expect(records.single.attrs, {
+        'nested': {'count': 1},
+        'null_value': null,
+      });
+      await logger.close();
+    });
+
+    test('captures an error stack at acceptance time', () async {
+      final records = <Record>[];
+      final logger = AsyncLogger(CallbackLogger(records.add));
+
+      logger.error('failed', error: 'boom');
+      await logger.flush();
+
+      expect(records.single.error, 'boom');
+      expect(records.single.stackTrace, isNotNull);
+      await logger.close();
+    });
+
+    test(
+      'writes a fallback diagnostic when a drop has no error handler',
+      () async {
+        final diagnostics = RecordingSink();
+
+        runWithAdapterDiagnosticSink(
+          diagnosticSink: diagnostics,
+          body: () {
+            final logger = AsyncLogger(
+              CallbackLogger((record) {}),
+              capacity: 1,
+            );
+            logger.info('dropped');
+            logger.info('kept');
+          },
+        );
+
+        expect(diagnostics.text, contains('logsmith: async output failed'));
+        expect(diagnostics.text, contains('dropped oldest record'));
+      },
+    );
   });
 }

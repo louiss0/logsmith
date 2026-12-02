@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import '../attr.dart';
@@ -25,6 +26,189 @@ void _writeFallbackDiagnostic(String message) {
     target.writeln(message);
   } catch (_) {
     // Output failures never escape the logging call.
+  }
+}
+
+/// Called when asynchronous delivery fails or an event is dropped.
+typedef AsyncErrorHandler = void Function(Object error, StackTrace stackTrace);
+
+void _reportAsyncFailure(
+  AsyncErrorHandler? onError,
+  Object error,
+  StackTrace stackTrace,
+) {
+  final hook = onError;
+  if (hook != null) {
+    try {
+      hook(error, stackTrace);
+    } catch (hookError) {
+      _writeFallbackDiagnostic(
+        'logsmith: async output failed: $error; '
+        'onError hook failed: $hookError',
+      );
+    }
+    return;
+  }
+  _writeFallbackDiagnostic('logsmith: async output failed: $error');
+}
+
+final class _AsyncLogEvent {
+  const _AsyncLogEvent({
+    required this.target,
+    required this.level,
+    required this.message,
+    required this.attrs,
+    required this.error,
+    required this.stackTrace,
+  });
+
+  final Logger target;
+  final Level level;
+  final String message;
+  final Map<String, Object?> attrs;
+  final Object? error;
+  final StackTrace? stackTrace;
+}
+
+final class _AsyncLoggerState {
+  _AsyncLoggerState(this.root, {required this.capacity, required this.onError});
+
+  final Logger root;
+  final int capacity;
+  final AsyncErrorHandler? onError;
+  final Queue<_AsyncLogEvent> queue = Queue();
+  bool drainScheduled = false;
+  bool closed = false;
+
+  void enqueue(_AsyncLogEvent event) {
+    try {
+      if (closed) {
+        _reportAsyncFailure(
+          onError,
+          StateError('logsmith: record dropped — async logger is closed'),
+          StackTrace.current,
+        );
+        return;
+      }
+      if (queue.length >= capacity) {
+        queue.removeFirst();
+        _reportAsyncFailure(
+          onError,
+          StateError('logsmith: queue full — dropped oldest record'),
+          StackTrace.current,
+        );
+      }
+      queue.addLast(event);
+      if (event.level >= Level.fatal) {
+        drainSync();
+      } else {
+        scheduleDrain();
+      }
+    } catch (failure, stackTrace) {
+      _reportAsyncFailure(onError, failure, stackTrace);
+    }
+  }
+
+  void scheduleDrain() {
+    if (drainScheduled) return;
+    drainScheduled = true;
+    scheduleMicrotask(() {
+      drainScheduled = false;
+      drainSync();
+    });
+  }
+
+  void drainSync() {
+    while (queue.isNotEmpty) {
+      final event = queue.removeFirst();
+      try {
+        event.target.log(
+          event.level,
+          event.message,
+          attrs: event.attrs,
+          error: event.error,
+          stackTrace: event.stackTrace,
+        );
+      } catch (failure, stackTrace) {
+        _reportAsyncFailure(onError, failure, stackTrace);
+      }
+    }
+  }
+
+  Future<void> close() async {
+    if (closed) return;
+    drainSync();
+    closed = true;
+    try {
+      final result = (root as dynamic).close();
+      if (result is Future) await result;
+    } on NoSuchMethodError {
+      return;
+    } catch (failure, stackTrace) {
+      _reportAsyncFailure(onError, failure, stackTrace);
+    }
+  }
+}
+
+/// A bounded asynchronous delivery wrapper around another logger.
+final class AsyncLogger extends Logger {
+  /// Creates an asynchronous wrapper with a bounded queue of [capacity].
+  factory AsyncLogger(
+    Logger inner, {
+    int capacity = 1024,
+    AsyncErrorHandler? onError,
+  }) {
+    if (capacity < 1) {
+      throw ArgumentError.value(capacity, 'capacity', 'must be positive');
+    }
+    return AsyncLogger._(
+      inner,
+      _AsyncLoggerState(inner, capacity: capacity, onError: onError),
+    );
+  }
+
+  AsyncLogger._(Logger inner, this._state)
+    : _inner = inner,
+      super(name: inner.name);
+
+  final Logger _inner;
+  final _AsyncLoggerState _state;
+
+  @override
+  void log(
+    Level level,
+    String message, {
+    Map<String, Object?> attrs = const {},
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final snapshot = Map<String, Object?>.unmodifiable(normalizeAttrs(attrs));
+    final effectiveStackTrace = error != null && stackTrace == null
+        ? StackTrace.current
+        : stackTrace;
+    _state.enqueue(
+      _AsyncLogEvent(
+        target: _inner,
+        level: level,
+        message: message,
+        attrs: snapshot,
+        error: error,
+        stackTrace: effectiveStackTrace,
+      ),
+    );
+  }
+
+  /// Drains all currently queued events to the inner logger.
+  Future<void> flush() async => _state.drainSync();
+
+  /// Drains the queue, stops accepting events, and closes the inner logger
+  /// when it exposes equivalent lifecycle behavior.
+  Future<void> close() => _state.close();
+
+  @override
+  AsyncLogger withAttrs(Map<String, Object?> attrs) {
+    final snapshot = Map<String, Object?>.unmodifiable(normalizeAttrs(attrs));
+    return AsyncLogger._(_inner.withAttrs(snapshot), _state);
   }
 }
 
