@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] Adaptive mode probes OSC-11, falls back through COLORFGBG, then dark, and reuses one process-lifetime result.
