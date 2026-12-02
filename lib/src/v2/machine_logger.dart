@@ -9,6 +9,8 @@ import 'logfmt_encoder.dart';
 import 'machine_schema.dart';
 import 'record.dart';
 
+export 'machine_schema.dart' show machineRecordToValueTree;
+
 final _stdoutSinkKey = Object();
 final _stderrSinkKey = Object();
 

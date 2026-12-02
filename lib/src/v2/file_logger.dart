@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import '../level.dart';
 import 'file_text_encoder.dart';
@@ -12,6 +13,29 @@ import 'record.dart';
 /// Called when file output fails.
 typedef FileErrorHandler = void Function(Object error, StackTrace stackTrace);
 
+/// File rotation configuration.
+///
+/// Only strict size-based rotation is currently implemented. [maxBytes] is a
+/// whole-event UTF-8 byte cap and [maxFiles] counts retained backups, not the
+/// active file.
+final class FileRotation {
+  /// Creates a strict size-based rotation policy.
+  factory FileRotation.size({required int maxBytes, int maxFiles = 5}) {
+    if (maxBytes < 1) {
+      throw ArgumentError.value(maxBytes, 'maxBytes', 'must be positive');
+    }
+    if (maxFiles < 1) {
+      throw ArgumentError.value(maxFiles, 'maxFiles', 'must be positive');
+    }
+    return FileRotation._size(maxBytes: maxBytes, maxFiles: maxFiles);
+  }
+
+  const FileRotation._size({required this._maxBytes, required this._maxFiles});
+
+  final int _maxBytes;
+  final int _maxFiles;
+}
+
 /// A file-artifact logger that writes complete events in a selected format.
 final class FileLogger extends Logger {
   /// Creates a JSON file logger opened eagerly at [path].
@@ -23,6 +47,7 @@ final class FileLogger extends Logger {
     String path, {
     String? name,
     int? jsonIndent,
+    FileRotation? rotation,
     Level? flushOn = Level.error,
     bool append = true,
     FileErrorHandler? onError,
@@ -39,7 +64,12 @@ final class FileLogger extends Logger {
       ),
       encodeRecord: (record) =>
           jsonEncoder.convert(machineRecordToValueTree(record)),
-      resource: _FileResource.open(path, append: append, onError: onError),
+      resource: _FileResource.open(
+        path,
+        rotation,
+        append: append,
+        onError: onError,
+      ),
       flushOn: flushOn,
       name: name,
     );
@@ -53,6 +83,7 @@ final class FileLogger extends Logger {
     String path, {
     String? name,
     FileTextLayout layout = FileTextLayout.singleLine,
+    FileRotation? rotation,
     Level? flushOn = Level.error,
     bool append = true,
     FileErrorHandler? onError,
@@ -66,7 +97,12 @@ final class FileLogger extends Logger {
       zoneAttrs: zoneAttrs,
     ),
     encodeRecord: (record) => encodeFileTextRecord(record, layout),
-    resource: _FileResource.open(path, append: append, onError: onError),
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
     flushOn: flushOn,
     name: name,
   );
@@ -80,6 +116,7 @@ final class FileLogger extends Logger {
     String path, {
     String? name,
     LogfmtNewlineMode newlineMode = LogfmtNewlineMode.visual,
+    FileRotation? rotation,
     Level? flushOn = Level.error,
     bool append = true,
     FileErrorHandler? onError,
@@ -94,7 +131,12 @@ final class FileLogger extends Logger {
     ),
     encodeRecord: (record) =>
         encodeLogfmtRecord(record, newlineMode: newlineMode),
-    resource: _FileResource.open(path, append: append, onError: onError),
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
     flushOn: flushOn,
     name: name,
   );
@@ -177,29 +219,63 @@ final class FileLogger extends Logger {
   );
 }
 
+final class _OversizedFileEventError implements Exception {
+  const _OversizedFileEventError({
+    required this.byteLength,
+    required this.maxBytes,
+  });
+
+  final int byteLength;
+  final int maxBytes;
+
+  @override
+  String toString() =>
+      'File log event requires $byteLength UTF-8 bytes, exceeding the '
+      '$maxBytes-byte empty-file rotation cap';
+}
+
 final class _FileResource {
   _FileResource.open(
-    String path, {
+    this.path,
+    this._rotation, {
     required bool append,
     required this.onError,
   }) {
-    try {
-      _file = File(path)
-          .openSync(mode: append ? FileMode.append : FileMode.write);
-    } catch (error, stackTrace) {
-      _file = null;
-      _report(error, stackTrace);
-    }
+    _openActive(append ? FileMode.append : FileMode.write);
   }
 
+  final String path;
+  final FileRotation? _rotation;
   RandomAccessFile? _file;
   final FileErrorHandler? onError;
   bool closed = false;
+  int _size = 0;
 
   void write(String frame) {
     if (closed) return;
+    final bytes = utf8.encode(frame).length;
+    final rotation = _rotation;
+    if (rotation != null) {
+      if (bytes > rotation._maxBytes) {
+        _report(
+          _OversizedFileEventError(
+            byteLength: bytes,
+            maxBytes: rotation._maxBytes,
+          ),
+          StackTrace.current,
+        );
+        return;
+      }
+      if (_size > 0 && _size + bytes > rotation._maxBytes && !_rotate()) {
+        return;
+      }
+    }
     try {
-      _file?.writeStringSync(frame);
+      final file = _file;
+      if (file != null) {
+        file.writeStringSync(frame);
+        _size += bytes;
+      }
     } catch (error, stackTrace) {
       _report(error, stackTrace);
     }
@@ -230,6 +306,62 @@ final class _FileResource {
     } catch (error, stackTrace) {
       _report(error, stackTrace);
     }
+  }
+
+  void _openActive(FileMode mode) {
+    try {
+      final active = File(path);
+      _size = mode == FileMode.append && active.existsSync()
+          ? active.lengthSync()
+          : 0;
+      _file = active.openSync(mode: mode);
+    } catch (error, stackTrace) {
+      _file = null;
+      _report(error, stackTrace);
+    }
+  }
+
+  String _rotated(int index) {
+    final dot = path.lastIndexOf('.');
+    final slash = math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    if (dot > slash) {
+      return '${path.substring(0, dot)}.$index${path.substring(dot)}';
+    }
+    return '$path.$index';
+  }
+
+  bool _rotate() {
+    final rotation = _rotation;
+    if (rotation == null) return true;
+    final file = _file;
+    if (file != null) {
+      try {
+        file.closeSync();
+        _file = null;
+      } catch (error, stackTrace) {
+        _report(error, stackTrace);
+        return false;
+      }
+    }
+
+    try {
+      final oldest = File(_rotated(rotation._maxFiles));
+      if (oldest.existsSync()) oldest.deleteSync();
+      for (var index = rotation._maxFiles - 1; index >= 1; index--) {
+        final backup = File(_rotated(index));
+        if (backup.existsSync()) backup.renameSync(_rotated(index + 1));
+      }
+      final active = File(path);
+      if (active.existsSync()) active.renameSync(_rotated(1));
+    } catch (error, stackTrace) {
+      _report(error, stackTrace);
+      _openActive(FileMode.append);
+      return false;
+    }
+
+    _size = 0;
+    _openActive(FileMode.append);
+    return _file != null;
   }
 
   void _report(Object error, StackTrace stackTrace) {

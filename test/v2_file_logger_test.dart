@@ -454,6 +454,56 @@ void main() {
       },
     );
 
+    test('text and logfmt constructors compose with size rotation', () async {
+      Future<void> verifyRotation({
+        required File file,
+        required FileLogger Function() createProbe,
+        required FileLogger Function(FileRotation rotation) createRotating,
+        required String backupName,
+      }) async {
+        final probe = createProbe();
+        probe.info('rotation probe');
+        await probe.close();
+        final eventBytes = file.lengthSync();
+
+        final rotating = createRotating(
+          FileRotation.size(maxBytes: eventBytes + eventBytes ~/ 2),
+        );
+        rotating.info('rotation probe');
+        rotating.info('rotated probe');
+        await rotating.close();
+
+        final backup = File(
+          '${file.parent.path}${Platform.pathSeparator}$backupName',
+        );
+        expect(backup.existsSync(), isTrue);
+        expect(backup.readAsStringSync(), contains('rotation probe'));
+        expect(file.readAsStringSync(), contains('rotated probe'));
+        expect(file.readAsStringSync(), isNot(contains('rotation probe')));
+      }
+
+      final textFile = File(path('rotating-text.log'));
+      await verifyRotation(
+        file: textFile,
+        createProbe: () => FileLogger.text(textFile.path),
+        createRotating: (rotation) =>
+            FileLogger.text(textFile.path, append: false, rotation: rotation),
+        backupName: 'rotating-text.1.log',
+      );
+
+      final logfmtFile = File(path('rotating.logfmt'));
+      await verifyRotation(
+        file: logfmtFile,
+        createProbe: () => FileLogger.logfmt(logfmtFile.path),
+        createRotating: (rotation) => FileLogger.logfmt(
+          logfmtFile.path,
+          append: false,
+          rotation: rotation,
+        ),
+        backupName: 'rotating.1.logfmt',
+      );
+    });
+
     test('withAttrs preserves text layout and logfmt newline mode', () async {
       final textFile = File(path('derived-text.log'));
       final textBase = FileLogger.text(
