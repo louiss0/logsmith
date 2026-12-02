@@ -9,7 +9,13 @@ export 'src/style.dart';
 export 'src/theme.dart';
 export 'src/themes.dart';
 export 'src/v2/adapters.dart'
-    show CallbackErrorHandler, CallbackLogger, CompositeLogger, SilentLogger;
+    show
+        AsyncErrorHandler,
+        AsyncLogger,
+        CallbackErrorHandler,
+        CallbackLogger,
+        CompositeLogger,
+        SilentLogger;
 export 'src/v2/file_logger.dart'
     show FileErrorHandler, FileLogger, FileRotation;
 export 'src/v2/file_text_encoder.dart' show FileTextLayout;
