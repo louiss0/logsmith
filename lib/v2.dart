@@ -1,10 +1,18 @@
 /// Temporary parallel v2 API used while v2 is expanded beside v1.
 library;
 
+export 'src/border_theme.dart';
+export 'src/color.dart' show Color, ColorProfile;
 export 'src/isolate_identity.dart';
 export 'src/level.dart';
+export 'src/style.dart';
+export 'src/theme.dart';
+export 'src/themes.dart';
+export 'src/v2/adapters.dart'
+    show CallbackErrorHandler, CallbackLogger, CompositeLogger, SilentLogger;
 export 'src/v2/file_logger.dart'
     show FileErrorHandler, FileLogger, FileRotation;
 export 'src/v2/logger.dart';
 export 'src/v2/machine_logger.dart' show MachineLogger;
 export 'src/v2/record.dart';
+export 'src/v2/terminal_logger.dart' show TerminalLogger;
