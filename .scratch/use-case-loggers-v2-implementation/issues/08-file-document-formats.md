@@ -4,7 +4,7 @@
 
 **Blocked by:** 06
 
-**Status:** open
+**Status:** claimed
 **Labels:** ready-for-agent
 
 - [ ] YAML output begins every event with a document marker and forms a valid multi-document stream.
