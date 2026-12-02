@@ -17,7 +17,7 @@ export 'src/v2/adapters.dart'
         CompositeLogger,
         SilentLogger;
 export 'src/v2/file_logger.dart'
-    show FileErrorHandler, FileLogger, FileRotation;
+    show FileErrorHandler, FileLogger, FileRotation, FileTimeRotationMode;
 export 'src/v2/file_text_encoder.dart' show FileTextLayout;
 export 'src/v2/logger.dart';
 export 'src/v2/logfmt_encoder.dart' show LogfmtNewlineMode;

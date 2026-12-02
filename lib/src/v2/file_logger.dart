@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -12,30 +13,100 @@ import 'mace_file_encoder.dart';
 import 'machine_schema.dart';
 import 'record.dart';
 
+final _fileClockKey = Object();
+
+/// Runs [body] with file rotation reading time from [clock].
+///
+/// This is an internal test seam: FileLogger's public contract deliberately
+/// does not expose clock or rotation scheduling machinery.
+R runWithFileLoggerClock<R>({
+  required DateTime Function() clock,
+  required R Function() body,
+}) => runZoned(body, zoneValues: {_fileClockKey: clock});
+
+DateTime Function() _fileClock() {
+  final zoned = Zone.current[_fileClockKey];
+  if (zoned is DateTime Function()) return zoned;
+  return () => DateTime.now();
+}
+
 /// Called when file output fails.
 typedef FileErrorHandler = void Function(Object error, StackTrace stackTrace);
 
+/// How time-based file rotation boundaries are chosen.
+enum FileTimeRotationMode {
+  /// Rotate on UTC epoch-aligned period boundaries.
+  aligned,
+
+  /// Rotate one period after the active file is opened or rotated.
+  rolling,
+}
+
 /// File rotation configuration.
 ///
-/// Only strict size-based rotation is currently implemented. [maxBytes] is a
-/// whole-event UTF-8 byte cap and [maxFiles] counts retained backups, not the
-/// active file.
+/// Size caps are whole-event UTF-8 byte caps. Time-containing policies use
+/// UTC hybrid timestamp/sequence backup names. [maxFiles] counts retained
+/// backups, not the active file.
 final class FileRotation {
   /// Creates a strict size-based rotation policy.
   factory FileRotation.size({required int maxBytes, int maxFiles = 5}) {
-    if (maxBytes < 1) {
-      throw ArgumentError.value(maxBytes, 'maxBytes', 'must be positive');
-    }
-    if (maxFiles < 1) {
-      throw ArgumentError.value(maxFiles, 'maxFiles', 'must be positive');
-    }
-    return FileRotation._size(maxBytes: maxBytes, maxFiles: maxFiles);
+    _validatePositive(maxBytes, 'maxBytes');
+    _validatePositive(maxFiles, 'maxFiles');
+    return FileRotation._(maxBytes: maxBytes, maxFiles: maxFiles);
   }
 
-  const FileRotation._size({required this._maxBytes, required this._maxFiles});
+  /// Creates a time-based rotation policy.
+  factory FileRotation.time({
+    required Duration period,
+    FileTimeRotationMode mode = FileTimeRotationMode.aligned,
+    int maxFiles = 5,
+  }) {
+    _validatePositivePeriod(period);
+    _validatePositive(maxFiles, 'maxFiles');
+    return FileRotation._(period: period, mode: mode, maxFiles: maxFiles);
+  }
 
-  final int _maxBytes;
+  /// Creates a rotation policy limited by both size and time.
+  factory FileRotation.sizeAndTime({
+    required int maxBytes,
+    required Duration period,
+    FileTimeRotationMode mode = FileTimeRotationMode.aligned,
+    int maxFiles = 5,
+  }) {
+    _validatePositive(maxBytes, 'maxBytes');
+    _validatePositivePeriod(period);
+    _validatePositive(maxFiles, 'maxFiles');
+    return FileRotation._(
+      maxBytes: maxBytes,
+      period: period,
+      mode: mode,
+      maxFiles: maxFiles,
+    );
+  }
+
+  const FileRotation._({
+    this._maxBytes,
+    this._period,
+    this._mode = FileTimeRotationMode.aligned,
+    required this._maxFiles,
+  });
+
+  final int? _maxBytes;
+  final Duration? _period;
+  final FileTimeRotationMode _mode;
   final int _maxFiles;
+
+  static void _validatePositive(int value, String name) {
+    if (value < 1) {
+      throw ArgumentError.value(value, name, 'must be positive');
+    }
+  }
+
+  static void _validatePositivePeriod(Duration period) {
+    if (period.inMicroseconds < 1) {
+      throw ArgumentError.value(period, 'period', 'must be positive');
+    }
+  }
 }
 
 /// Encodes one complete event frame for file output.
@@ -332,39 +403,55 @@ final class _OversizedFileEventError implements Exception {
       '$maxBytes-byte empty-file rotation cap';
 }
 
+final class _TimeBackup {
+  const _TimeBackup(
+    this.file, {
+    required this.timestamp,
+    required this.sequence,
+  });
+
+  final File file;
+  final String timestamp;
+  final int sequence;
+}
+
 final class _FileResource {
   _FileResource.open(
     this.path,
     this._rotation, {
     required bool append,
     required this.onError,
-  }) {
+  }) : _clock = _fileClock() {
     _openActive(append ? FileMode.append : FileMode.write);
+    _resetTimeRotationAnchor();
   }
 
   final String path;
   final FileRotation? _rotation;
+  final DateTime Function() _clock;
   RandomAccessFile? _file;
   final FileErrorHandler? onError;
   bool closed = false;
   int _size = 0;
+  DateTime? _nextRotationAt;
 
   void write(String frame) {
     if (closed) return;
     final bytes = utf8.encode(frame).length;
     final rotation = _rotation;
-    if (rotation != null) {
-      if (bytes > rotation._maxBytes) {
+    if (rotation != null && rotation._period != null && _timeRotationDue()) {
+      if (!_rotate()) return;
+    }
+    final maxBytes = rotation?._maxBytes;
+    if (rotation != null && maxBytes != null) {
+      if (bytes > maxBytes) {
         _report(
-          _OversizedFileEventError(
-            byteLength: bytes,
-            maxBytes: rotation._maxBytes,
-          ),
+          _OversizedFileEventError(byteLength: bytes, maxBytes: maxBytes),
           StackTrace.current,
         );
         return;
       }
-      if (_size > 0 && _size + bytes > rotation._maxBytes && !_rotate()) {
+      if (_size > 0 && _size + bytes > maxBytes && !_rotate()) {
         return;
       }
     }
@@ -419,13 +506,121 @@ final class _FileResource {
     }
   }
 
-  String _rotated(int index) {
-    final dot = path.lastIndexOf('.');
+  String _rotated(int index) => _backupPath('$index');
+
+  String _timeRotated(String timestamp, int sequence) =>
+      _backupPath('$timestamp.$sequence');
+
+  String _backupPath(String infix) {
     final slash = math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-    if (dot > slash) {
-      return '${path.substring(0, dot)}.$index${path.substring(dot)}';
+    final prefix = slash >= 0 ? path.substring(0, slash + 1) : '';
+    final name = slash >= 0 ? path.substring(slash + 1) : path;
+    final dot = name.lastIndexOf('.');
+    if (dot >= 0) {
+      return '$prefix${name.substring(0, dot)}.$infix${name.substring(dot)}';
     }
-    return '$path.$index';
+    return '$prefix$name.$infix';
+  }
+
+  String _timestampForBackup(DateTime time) {
+    final utc = time.toUtc();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${utc.year.toString().padLeft(4, '0')}'
+        '${two(utc.month)}${two(utc.day)}'
+        'T${two(utc.hour)}${two(utc.minute)}${two(utc.second)}Z';
+  }
+
+  String _fileName(String filePath) {
+    final slash = math.max(
+      filePath.lastIndexOf('/'),
+      filePath.lastIndexOf('\\'),
+    );
+    return slash >= 0 ? filePath.substring(slash + 1) : filePath;
+  }
+
+  Iterable<_TimeBackup> _timeBackups() sync* {
+    final slash = math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    final directoryPath = slash >= 0 ? path.substring(0, slash + 1) : '.';
+    final directory = Directory(directoryPath);
+    if (!directory.existsSync()) return;
+
+    final name = _fileName(path);
+    final dot = name.lastIndexOf('.');
+    final stem = dot >= 0 ? name.substring(0, dot) : name;
+    final extension = dot >= 0 ? name.substring(dot) : '';
+    final pattern = RegExp(
+      '^${RegExp.escape('$stem.')}'
+      r'(\d{8}T\d{6}Z)\.([0-9]+)'
+      '${RegExp.escape(extension)}'
+      r'$',
+    );
+
+    for (final entity in directory.listSync()) {
+      if (entity is! File) continue;
+      final match = pattern.firstMatch(_fileName(entity.path));
+      if (match == null) continue;
+      yield _TimeBackup(
+        entity,
+        timestamp: match.group(1)!,
+        sequence: int.parse(match.group(2)!),
+      );
+    }
+  }
+
+  int _nextTimeBackupSequence(String timestamp) {
+    var sequence = 1;
+    for (final backup in _timeBackups()) {
+      if (backup.timestamp == timestamp && backup.sequence >= sequence) {
+        sequence = backup.sequence + 1;
+      }
+    }
+    return sequence;
+  }
+
+  void _pruneTimeBackups(int maxFiles) {
+    final backups = _timeBackups().toList()
+      ..sort((left, right) {
+        final timestampOrder = left.timestamp.compareTo(right.timestamp);
+        if (timestampOrder != 0) return timestampOrder;
+        return left.sequence.compareTo(right.sequence);
+      });
+    if (backups.length <= maxFiles) return;
+    for (final backup in backups.take(backups.length - maxFiles)) {
+      if (backup.file.existsSync()) backup.file.deleteSync();
+    }
+  }
+
+  bool _timeRotationDue() {
+    final deadline = _nextRotationAt;
+    if (deadline == null) return false;
+    return !_clock().toUtc().isBefore(deadline);
+  }
+
+  void _resetTimeRotationAnchor() {
+    final rotation = _rotation;
+    final period = rotation?._period;
+    if (rotation == null || period == null) {
+      _nextRotationAt = null;
+      return;
+    }
+    final now = _clock().toUtc();
+    _nextRotationAt = switch (rotation._mode) {
+      FileTimeRotationMode.aligned => _nextAlignedBoundary(now, period),
+      FileTimeRotationMode.rolling => now.add(period),
+    };
+  }
+
+  static DateTime _nextAlignedBoundary(DateTime now, Duration period) {
+    final periodMicroseconds = period.inMicroseconds;
+    final nowMicroseconds = now.microsecondsSinceEpoch;
+    var index = nowMicroseconds ~/ periodMicroseconds;
+    if (nowMicroseconds < 0 && nowMicroseconds % periodMicroseconds != 0) {
+      index--;
+    }
+    return DateTime.fromMicrosecondsSinceEpoch(
+      (index + 1) * periodMicroseconds,
+      isUtc: true,
+    );
   }
 
   bool _rotate() {
@@ -443,14 +638,25 @@ final class _FileResource {
     }
 
     try {
-      final oldest = File(_rotated(rotation._maxFiles));
-      if (oldest.existsSync()) oldest.deleteSync();
-      for (var index = rotation._maxFiles - 1; index >= 1; index--) {
-        final backup = File(_rotated(index));
-        if (backup.existsSync()) backup.renameSync(_rotated(index + 1));
+      if (rotation._period == null) {
+        final oldest = File(_rotated(rotation._maxFiles));
+        if (oldest.existsSync()) oldest.deleteSync();
+        for (var index = rotation._maxFiles - 1; index >= 1; index--) {
+          final backup = File(_rotated(index));
+          if (backup.existsSync()) backup.renameSync(_rotated(index + 1));
+        }
+        final active = File(path);
+        if (active.existsSync()) active.renameSync(_rotated(1));
+      } else {
+        final timestamp = _timestampForBackup(_clock());
+        final backupPath = _timeRotated(
+          timestamp,
+          _nextTimeBackupSequence(timestamp),
+        );
+        final active = File(path);
+        if (active.existsSync()) active.renameSync(backupPath);
+        _pruneTimeBackups(rotation._maxFiles);
       }
-      final active = File(path);
-      if (active.existsSync()) active.renameSync(_rotated(1));
     } catch (error, stackTrace) {
       _report(error, stackTrace);
       _openActive(FileMode.append);
@@ -459,6 +665,7 @@ final class _FileResource {
 
     _size = 0;
     _openActive(FileMode.append);
+    if (_file != null) _resetTimeRotationAnchor();
     return _file != null;
   }
 
