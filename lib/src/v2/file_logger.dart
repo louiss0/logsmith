@@ -3,11 +3,13 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import '../level.dart';
+import 'document_encoders.dart';
+import 'file_text_encoder.dart';
 import 'logger.dart';
 import 'logger_core.dart';
-import 'document_encoders.dart';
-import 'machine_logger.dart' show machineRecordToValueTree;
+import 'logfmt_encoder.dart';
 import 'mace_file_encoder.dart';
+import 'machine_schema.dart';
 import 'record.dart';
 
 /// Called when file output fails.
@@ -39,7 +41,7 @@ final class FileRotation {
 /// Encodes one complete event frame for file output.
 typedef _FileEventEncoder = String Function(Record record);
 
-/// A file-artifact logger that writes structured events.
+/// A file-artifact logger that writes complete events in a selected format.
 final class FileLogger extends Logger {
   /// Creates a JSON file logger opened eagerly at [path].
   ///
@@ -64,6 +66,72 @@ final class FileLogger extends Logger {
       zoneAttrs: zoneAttrs,
     ),
     eventEncoder: _jsonEventEncoder(_jsonEncoderFor(jsonIndent)),
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a fully plain text file logger opened eagerly at [path].
+  ///
+  /// [layout] controls whether embedded newlines are escaped or rendered with
+  /// visual continuations. Parent directories are not created.
+  factory FileLogger.text(
+    String path, {
+    String? name,
+    FileTextLayout layout = FileTextLayout.singleLine,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: (record) => '${encodeFileTextRecord(record, layout)}\n',
+    resource: _FileResource.open(
+      path,
+      rotation,
+      append: append,
+      onError: onError,
+    ),
+    flushOn: flushOn,
+    name: name,
+  );
+
+  /// Creates a dot-flattened logfmt file logger opened eagerly at [path].
+  ///
+  /// [newlineMode] controls how newline-containing strings are represented;
+  /// the default visual mode matches machine logfmt output. Parent directories
+  /// are not created.
+  factory FileLogger.logfmt(
+    String path, {
+    String? name,
+    LogfmtNewlineMode newlineMode = LogfmtNewlineMode.visual,
+    FileRotation? rotation,
+    Level? flushOn = Level.error,
+    bool append = true,
+    FileErrorHandler? onError,
+    bool captureCaller = false,
+    bool captureIsolate = false,
+    Map<String, Object?> zoneAttrs = const {},
+  }) => FileLogger._(
+    LoggerCore(
+      captureCaller: captureCaller,
+      captureIsolate: captureIsolate,
+      zoneAttrs: zoneAttrs,
+    ),
+    eventEncoder: (record) =>
+        '${encodeLogfmtRecord(record, newlineMode: newlineMode)}\n',
     resource: _FileResource.open(
       path,
       rotation,
