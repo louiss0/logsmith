@@ -23,4 +23,5 @@ export 'src/v2/logger.dart';
 export 'src/v2/logfmt_encoder.dart' show LogfmtNewlineMode;
 export 'src/v2/machine_logger.dart' show MachineLogger;
 export 'src/v2/record.dart';
-export 'src/v2/terminal_logger.dart' show TerminalLogger;
+export 'src/v2/terminal_logger.dart'
+    show TerminalColorMode, TerminalLogger, TerminalThemeMode;
