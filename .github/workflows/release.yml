@@ -1,0 +1,52 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the GitHub release
+  id-token: write # publish to pub.dev with GitHub Actions OIDC
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Verify tag matches pubspec version
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          pubspec_version=$(sed -n 's/^version: //p' pubspec.yaml)
+          if [ "$tag_version" != "$pubspec_version" ]; then
+            echo "Tag '$GITHUB_REF_NAME' implies version '$tag_version', but pubspec.yaml declares '$pubspec_version'."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Analyze
+        run: dart analyze
+
+      - name: Test
+        run: dart test
+
+      - name: Validate package publication
+        run: dart pub publish --dry-run
+
+      # Requires automated publishing to be enabled for this workflow in the
+      # package's pub.dev admin settings (Publishing automation → GitHub
+      # Actions, repository louiss0/logsmith, workflow release.yml).
+      - name: Publish to pub.dev
+        run: dart pub publish --force
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes
