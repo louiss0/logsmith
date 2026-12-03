@@ -28,6 +28,8 @@ enum TerminalThemeMode {
   adaptive,
 
   /// Use COLORFGBG or the dark fallback without actively probing.
+  ///
+  /// This is the default theme mode.
   passive,
 
   /// Use the exact theme supplied to the logger.
@@ -94,12 +96,44 @@ void resetTerminalLoggerProbeCacheForTesting() {
 }
 
 /// A human-oriented terminal text logger.
+///
+/// Terminal capability affects styling and presentation only; it never changes
+/// records into JSON, logfmt, or another machine format. Choose the physical
+/// rendering shape with [TerminalLogger.singleLine],
+/// [TerminalLogger.multiline], or [TerminalLogger.boxed]. By default, warnings
+/// and more severe events go to stderr while lower severities go to stdout.
+///
+/// ```dart
+/// import 'package:logsmith/logsmith.dart';
+///
+/// void main() {
+///   final compact = TerminalLogger.singleLine(name: 'api');
+///   compact.info('request started', attrs: {'route': '/orders'});
+///
+///   final expanded = TerminalLogger.multiline(name: 'worker');
+///   expanded.warning('upstream timed out\nretrying with a backoff');
+///
+///   final framed = TerminalLogger.boxed(
+///     name: 'release',
+///     borderTheme: BorderTheme.rounded,
+///   );
+///   framed.success('deployment complete');
+/// }
+/// ```
 final class TerminalLogger extends Logger {
   /// Creates a terminal logger whose records always occupy one physical line.
+  ///
+  /// Embedded newlines are escaped. Message and scalar-value widths default to
+  /// 120 terminal cells; pass null to either width parameter for unlimited
+  /// width. [theme], [themeMode], and [colorMode] control presentation,
+  /// [stderrThreshold] controls stream routing (pass null to keep every event
+  /// on stdout), `captureCaller` / `captureIsolate` opt into diagnostic
+  /// metadata, and [zoneAttrs] copies selected zone values into each record
+  /// (map keys are attr names and map values are zone keys).
   factory TerminalLogger.singleLine({
     String? name,
     Theme? theme,
-    TerminalThemeMode themeMode = TerminalThemeMode.adaptive,
+    TerminalThemeMode themeMode = TerminalThemeMode.passive,
     TerminalColorMode colorMode = TerminalColorMode.auto,
     Level? stderrThreshold = Level.warning,
     int? maxMessageWidth = 120,
@@ -130,10 +164,16 @@ final class TerminalLogger extends Logger {
   );
 
   /// Creates a terminal logger that preserves newlines with continuations.
+  ///
+  /// Multiline messages and values are rendered as expanded blocks using
+  /// visual continuation indentation. Widths default to unlimited; pass a
+  /// positive integer to either width parameter to truncate presentation.
+  /// Presentation, routing, and metadata options have the same meaning as in
+  /// [TerminalLogger.singleLine].
   factory TerminalLogger.multiline({
     String? name,
     Theme? theme,
-    TerminalThemeMode themeMode = TerminalThemeMode.adaptive,
+    TerminalThemeMode themeMode = TerminalThemeMode.passive,
     TerminalColorMode colorMode = TerminalColorMode.auto,
     Level? stderrThreshold = Level.warning,
     int? maxMessageWidth,
@@ -164,10 +204,15 @@ final class TerminalLogger extends Logger {
   );
 
   /// Creates a terminal logger that renders records inside a border frame.
+  ///
+  /// The top rule carries the level badge, logger name, and timestamp.
+  /// [borderTheme] overrides the theme's frame glyphs, except that `TERM=dumb`
+  /// forces the ASCII fallback. Other options have the same meaning as in
+  /// [TerminalLogger.singleLine].
   factory TerminalLogger.boxed({
     String? name,
     Theme? theme,
-    TerminalThemeMode themeMode = TerminalThemeMode.adaptive,
+    TerminalThemeMode themeMode = TerminalThemeMode.passive,
     TerminalColorMode colorMode = TerminalColorMode.auto,
     Level? stderrThreshold = Level.warning,
     int? maxMessageWidth,
@@ -282,6 +327,10 @@ final class TerminalLogger extends Logger {
     return handler is SinkErrorHandler ? handler : null;
   }
 
+  /// Renders one terminal-text event and routes it to stdout or stderr.
+  ///
+  /// While adaptive theme detection is unresolved, non-fatal output may be
+  /// briefly bounded-buffered. Fatal output does not wait for terminal probing.
   @override
   void log(
     Level level,
@@ -314,6 +363,10 @@ final class TerminalLogger extends Logger {
     );
   }
 
+  /// Returns a terminal logger with additional persistent attrs.
+  ///
+  /// Rendering shape, theme behavior, color behavior, stream routing, width
+  /// limits, metadata capture, and logger name are preserved.
   @override
   TerminalLogger withAttrs(Map<String, Object?> attrs) => TerminalLogger._(
     loggerCore: _core.derive(attrs),

@@ -34,10 +34,7 @@ final class MinLevelLogger extends Logger {
 
 void main() {
   final log = MinLevelLogger(
-    TerminalLogger.singleLine(
-      name: 'background-worker',
-      themeMode: TerminalThemeMode.passive,
-    ),
+    TerminalLogger.singleLine(name: 'background-worker'),
     minLevel: Level.warning,
   );
 

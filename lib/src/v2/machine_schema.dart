@@ -3,6 +3,12 @@ import 'record.dart';
 
 /// Converts a v2 [Record] to the machine-consumer structured schema.
 ///
+/// The returned tree always contains `level`, `levelValue`, UTC ISO-8601
+/// `time`, `message`, and `attrs`. Optional `name`, `error`, `stackTrace`,
+/// `caller`, and structured `isolate` fields are present only when the record
+/// carries that metadata. Values are already normalized into the closed
+/// serializable set used by structured output.
+///
 /// The schema is stable-additive: existing fields keep their meanings, while
 /// compatible future releases may add optional fields that consumers ignore.
 Map<String, Object?> machineRecordToValueTree(Record record) => {

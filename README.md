@@ -1,10 +1,20 @@
 # logsmith
 
+<p align="center">
+  <img src="assets/brand/logsmith-brand-1024x1024.png" alt="logsmith structured logging artwork" width="512">
+</p>
+
 logsmith is a pure-Dart structured-logging library for command-line and server applications. It helps application developers keep useful event data separate from message text, then send each event to people at a terminal, machine consumers, files, or more than one destination. The examples below show the main logger workflows directly.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/louiss0/logsmith/ci.yml?branch=main)](https://github.com/louiss0/logsmith/actions/workflows/ci.yml) [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/louiss0/logsmith/ci.yml?branch=main)](https://github.com/louiss0/logsmith/actions/workflows/ci.yml) [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/louiss0/logsmith/blob/main/LICENSE)
 
-> The repository currently exposes the v2 API, which is unreleased; `pubspec.yaml` still declares version `1.0.0`. Check the package version before assuming the published package has the same API.
+## Documentation
+
+- [Terminal logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/terminal.md)
+- [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
+- [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
+- [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
+- [Migration from v1 to v2](https://github.com/louiss0/logsmith/blob/main/docs/migration-v1-to-v2.md)
 
 ## How it works
 

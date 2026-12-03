@@ -6,10 +6,16 @@ const _unset = Object();
 
 /// An immutable structured v2 log event.
 ///
-/// Zone attrs are resolved before construction. The originating `Zone` is
-/// transient logging context and is not retained as event data.
+/// A record is the complete data model passed through loggers, serializers,
+/// and callback output. Zone attrs are resolved before construction; the
+/// originating `Zone` is transient logging context and is not retained as
+/// event data.
 final class Record {
   /// Creates an immutable structured log event.
+  ///
+  /// [attrs] are validated, recursively normalized, and snapshotted. Values
+  /// outside the closed serializable set cause [ArgumentError]. Explicit nulls
+  /// are retained as structured values.
   Record({
     required this.time,
     required this.level,
@@ -31,7 +37,10 @@ final class Record {
   /// The human-readable message.
   final String message;
 
-  /// Normalized closed-set attribute values (unmodifiable).
+  /// Normalized closed-set attribute values as an unmodifiable map.
+  ///
+  /// Nested maps and iterables are recursively snapshotted. Explicit nulls are
+  /// retained as structured data and are distinct from absent keys.
   final Map<String, Object?> attrs;
 
   /// Logger name, e.g. `'billing'`.

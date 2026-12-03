@@ -1,5 +1,7 @@
 # Terminal logging
 
+<img align="right" src="../../assets/brand/logsmith-brand-320x400.png" alt="logsmith terminal logging artwork" width="160">
+
 `TerminalLogger` is the human-oriented terminal use-case logger. It always emits terminal text, including when stdout is redirected or piped. Terminal capability changes styling and presentation only; it never changes the output into JSON, logfmt, or another machine format.
 
 ## Choose a rendering shape
@@ -24,12 +26,10 @@ final framed = TerminalLogger.boxed(
 The default theme family is Catppuccin Mocha/Latte. The `theme` argument is a seed for adaptive and passive modes, and an exact theme in static mode.
 
 ```dart
+final passive = TerminalLogger.singleLine();
+
 final adaptive = TerminalLogger.singleLine(
   themeMode: TerminalThemeMode.adaptive,
-);
-
-final passive = TerminalLogger.singleLine(
-  themeMode: TerminalThemeMode.passive,
 );
 
 final exact = TerminalLogger.singleLine(
@@ -38,8 +38,8 @@ final exact = TerminalLogger.singleLine(
 );
 ```
 
-- `TerminalThemeMode.adaptive` is the default. It starts one OSC-11 background probe at construction, falls back through `COLORFGBG`, and finally falls back to the dark variant. One probe result is reused for the process lifetime. While a probe is unresolved, output is briefly bounded-buffered; fatal output does not wait.
-- `TerminalThemeMode.passive` skips active probing and uses `COLORFGBG` or the dark fallback. Prefer it when another part of the application owns stdin or when writing terminal control queries is inappropriate.
+- `TerminalThemeMode.passive` is the default. It skips active probing and uses `COLORFGBG` or the dark fallback, so it is appropriate when another part of the application owns stdin or when writing terminal control queries is inappropriate.
+- `TerminalThemeMode.adaptive` starts one OSC-11 background probe at construction, falls back through `COLORFGBG`, and finally falls back to the dark variant. One probe result is reused for the process lifetime. While a probe is unresolved, output is briefly bounded-buffered; fatal output does not wait.
 - `TerminalThemeMode.static` uses the exact supplied `Theme` without adapting it to a light or dark background.
 
 Themes are paired variants. If a seed has no known inverse pair, logsmith falls back to the Catppuccin pair rather than synthesizing an inverse theme.

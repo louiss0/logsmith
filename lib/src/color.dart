@@ -5,11 +5,25 @@ import 'record.dart';
 import 'record_aware_sink.dart';
 
 /// The maximum color depth supported by an output target.
-enum ColorProfile { ansi16, ansi256, truecolor }
+enum ColorProfile {
+  /// The original 16-color ANSI palette.
+  ansi16,
+
+  /// The xterm 256-color palette.
+  ansi256,
+
+  /// Direct 24-bit RGB color.
+  truecolor,
+}
 
 /// An ANSI color, xterm palette index, or 24-bit RGB color.
+///
+/// Construct colors with [Color.ansi], [Color.indexed], or [Color.rgb]. The
+/// rendering layer quantizes colors to the target [ColorProfile] when needed.
 final class Color {
   /// Creates a color in the original 16-color ANSI palette.
+  ///
+  /// Valid indexes are 0 through 15. Range enforcement uses Dart assertions.
   const Color.ansi(int index)
     : assert(index >= 0 && index < 16),
       index = index,
@@ -18,6 +32,8 @@ final class Color {
       blue = null;
 
   /// Creates a color in the xterm 256-color palette.
+  ///
+  /// Valid indexes are 0 through 255. Range enforcement uses Dart assertions.
   const Color.indexed(int index)
     : assert(index >= 0 && index < 256),
       index = index,
@@ -26,6 +42,9 @@ final class Color {
       blue = null;
 
   /// Creates a 24-bit RGB color.
+  ///
+  /// Each channel ranges from 0 through 255. Range enforcement uses Dart
+  /// assertions.
   const Color.rgb(int red, int green, int blue)
     : assert(red >= 0 && red <= 255),
       assert(green >= 0 && green <= 255),
@@ -35,7 +54,11 @@ final class Color {
       blue = blue,
       index = null;
 
+  /// The palette index for ANSI or xterm colors; null for RGB colors.
   final int? index;
+
+  /// The red, green, and blue channels for RGB colors; null for palette
+  /// colors.
   final int? red, green, blue;
 
   static const _ansi = <(int, int, int)>[
@@ -68,8 +91,11 @@ final class Color {
     return (steps[n ~/ 36], steps[(n ~/ 6) % 6], steps[n % 6]);
   }
 
-  /// Nearest Euclidean RGB match in the standard xterm palette.
-  /// Ties prefer the lower index. Existing supported indexes are preserved.
+  /// Returns this color constrained to [profile].
+  ///
+  /// Truecolor output preserves the color unchanged. Lower-depth profiles use
+  /// the nearest Euclidean RGB match in the standard xterm palette; ties
+  /// prefer the lower index. Existing supported indexes are preserved.
   Color quantize(ColorProfile profile) {
     final limit = profile == ColorProfile.ansi16 ? 16 : 256;
     if (profile == ColorProfile.truecolor ||
@@ -90,6 +116,10 @@ final class Color {
     return Color.indexed(nearest);
   }
 
+  /// Returns the SGR color parameter for this color.
+  ///
+  /// Set [background] to select the background form of the sequence. The
+  /// result is first constrained to [profile].
   String sgr({required bool background, required ColorProfile profile}) {
     final c = quantize(profile);
     final base = background ? 48 : 38;
@@ -100,6 +130,10 @@ final class Color {
     return '$base;5;$i';
   }
 
+  /// Colors are equal when they use the same representation and channel or
+  /// index values.
+  ///
+  /// An RGB color is not considered equal to a visually similar palette index.
   @override
   bool operator ==(Object other) =>
       other is Color &&
@@ -107,6 +141,8 @@ final class Color {
       red == other.red &&
       green == other.green &&
       blue == other.blue;
+
+  /// Hash code consistent with color equality.
   @override
   int get hashCode => Object.hash(index, red, green, blue);
 }

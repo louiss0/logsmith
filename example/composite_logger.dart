@@ -15,10 +15,7 @@ Future<void> main(List<String> args) async {
   if (!output.existsSync()) output.createSync(recursive: true);
 
   final filePath = pathIn(output, 'orders.jsonl');
-  final terminal = TerminalLogger.singleLine(
-    name: 'orders',
-    themeMode: TerminalThemeMode.passive,
-  );
+  final terminal = TerminalLogger.singleLine(name: 'orders');
   final file = FileLogger(
     filePath,
     name: 'orders',

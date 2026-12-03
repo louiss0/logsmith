@@ -30,6 +30,10 @@ void _writeFallbackDiagnostic(String message) {
 }
 
 /// Called when asynchronous delivery fails or an event is dropped.
+///
+/// The callback receives the delivery failure and its stack trace. Exceptions
+/// thrown by the callback are contained and reported through the fallback
+/// diagnostic path rather than escaping into application logging code.
 typedef AsyncErrorHandler = void Function(Object error, StackTrace stackTrace);
 
 void _reportAsyncFailure(
@@ -151,8 +155,18 @@ final class _AsyncLoggerState {
 }
 
 /// A bounded asynchronous delivery wrapper around another logger.
+///
+/// Events are normally queued and drained in a later microtask; no isolate or
+/// background thread is created. When the queue is full, the oldest event is
+/// dropped and reported. Fatal events drain the queue synchronously so
+/// process-crash paths do not depend on a later microtask. Derived loggers
+/// returned by [withAttrs] share the same queue and lifecycle.
 final class AsyncLogger extends Logger {
   /// Creates an asynchronous wrapper with a bounded queue of [capacity].
+  ///
+  /// [capacity] must be positive. Delivery failures and dropped events are
+  /// reported to [onError]; without a hook they are written to the fallback
+  /// diagnostic path.
   factory AsyncLogger(
     Logger inner, {
     int capacity = 1024,
@@ -174,6 +188,10 @@ final class AsyncLogger extends Logger {
   final Logger _inner;
   final _AsyncLoggerState _state;
 
+  /// Validates and snapshots the event, then enqueues it for the inner logger.
+  ///
+  /// Fatal events drain synchronously. Events logged after [close] are dropped
+  /// and reported rather than thrown back to the caller.
   @override
   void log(
     Level level,
@@ -199,12 +217,21 @@ final class AsyncLogger extends Logger {
   }
 
   /// Drains all currently queued events to the inner logger.
+  ///
+  /// Events enqueued after this call begins are not covered by the returned
+  /// future unless they are drained by a later flush or close.
   Future<void> flush() async => _state.drainSync();
 
   /// Drains the queue, stops accepting events, and closes the inner logger
   /// when it exposes equivalent lifecycle behavior.
+  ///
+  /// This method is idempotent. Subsequent log calls drop their events and
+  /// report the drop through the configured error path.
   Future<void> close() => _state.close();
 
+  /// Returns a derived asynchronous logger sharing this logger's queue.
+  ///
+  /// Closing any derived logger closes the shared asynchronous lifecycle.
   @override
   AsyncLogger withAttrs(Map<String, Object?> attrs) {
     final snapshot = Map<String, Object?>.unmodifiable(normalizeAttrs(attrs));
@@ -213,6 +240,9 @@ final class AsyncLogger extends Logger {
 }
 
 /// Called when callback output fails.
+///
+/// Exceptions thrown by this hook are contained and reported through the
+/// fallback diagnostic path rather than escaping into application code.
 typedef CallbackErrorHandler = void Function(
   Object error,
   StackTrace stackTrace,
@@ -239,14 +269,22 @@ void _reportCallbackFailure(
 }
 
 /// A null-object logger that validates events without producing output.
+///
+/// Use this when logging is optional or disabled by configuration but call
+/// sites should still behave as though a real logger is present. Validation
+/// errors for unsupported attr values still surface normally.
 final class SilentLogger extends Logger {
   /// Creates a silent logger.
+  ///
+  /// The optional logger [name] is retained as record metadata even though no
+  /// output is written.
   SilentLogger({super.name}) : _core = LoggerCore();
 
   SilentLogger._(this._core, {super.name});
 
   final LoggerCore _core;
 
+  /// Validates and snapshots the event without producing output.
   @override
   void log(
     Level level,
@@ -265,14 +303,25 @@ final class SilentLogger extends Logger {
     );
   }
 
+  /// Returns a silent logger carrying additional persistent attrs.
   @override
   SilentLogger withAttrs(Map<String, Object?> attrs) =>
       SilentLogger._(_core.derive(attrs), name: name);
 }
 
-/// A custom-output logger that delivers each record to user callback code.
+/// A custom-output logger that delivers each immutable [Record] to user
+/// callback code.
+///
+/// The callback runs synchronously on the logging call path. Exceptions it
+/// throws are contained and reported to the configured error hook or the
+/// fallback diagnostic path, so callback failures do not escape into the
+/// application operation being logged.
 final class CallbackLogger extends Logger {
   /// Creates a callback logger.
+  ///
+  /// [callback] receives the fully constructed immutable record. [onError]
+  /// observes callback failures; callback hooks should return quickly because
+  /// they run on the logging call path.
   factory CallbackLogger(
     void Function(Record record) callback, {
     String? name,
@@ -285,6 +334,10 @@ final class CallbackLogger extends Logger {
   final LoggerCore _core;
   final CallbackErrorHandler? _onError;
 
+  /// Builds the immutable record and synchronously invokes the callback.
+  ///
+  /// Callback exceptions are contained and reported through the configured
+  /// error path.
   @override
   void log(
     Level level,
@@ -308,6 +361,7 @@ final class CallbackLogger extends Logger {
     }
   }
 
+  /// Returns a callback logger carrying additional persistent attrs.
   @override
   CallbackLogger withAttrs(Map<String, Object?> attrs) => CallbackLogger._(
     _callback,
@@ -318,8 +372,33 @@ final class CallbackLogger extends Logger {
 }
 
 /// A logger that forwards each event to multiple child loggers in order.
+///
+/// Child failures are contained so one destination does not prevent later
+/// destinations from receiving the same event. [withAttrs] derives every
+/// child. Lifecycle methods call equivalent child lifecycle methods when
+/// those methods exist and rethrow the first lifecycle failure after all
+/// children have been given a chance to complete.
+///
+/// ```dart
+/// import 'dart:io';
+/// import 'package:logsmith/logsmith.dart';
+///
+/// Future<void> main() async {
+///   Directory('logs').createSync(recursive: true);
+///   final log = CompositeLogger([
+///     TerminalLogger.singleLine(name: 'checkout'),
+///     FileLogger('logs/checkout.jsonl'),
+///   ]);
+///
+///   log.info('payment captured', attrs: {'order_id': 'ord-7341'});
+///   await log.close();
+/// }
+/// ```
 final class CompositeLogger extends Logger {
   /// Creates a composite over a non-empty list of child [loggers].
+  ///
+  /// The list is copied into an immutable snapshot. Passing an empty list
+  /// throws [ArgumentError].
   CompositeLogger(List<Logger> loggers)
     : _loggers = List.unmodifiable(loggers) {
     if (_loggers.isEmpty) {
@@ -332,6 +411,10 @@ final class CompositeLogger extends Logger {
 
   final List<Logger> _loggers;
 
+  /// Validates and snapshots the event, then forwards it to children in order.
+  ///
+  /// A child failure is reported through the fallback diagnostic path and does
+  /// not prevent later children from receiving the event.
   @override
   void log(
     Level level,
@@ -361,6 +444,7 @@ final class CompositeLogger extends Logger {
     }
   }
 
+  /// Returns a composite whose children each carry the additional attrs.
   @override
   CompositeLogger withAttrs(Map<String, Object?> attrs) {
     final snapshot = Map<String, Object?>.unmodifiable(normalizeAttrs(attrs));
@@ -370,9 +454,15 @@ final class CompositeLogger extends Logger {
   }
 
   /// Flushes every child exposing equivalent lifecycle behavior.
+  ///
+  /// Children without a `flush` method are ignored. All flush operations are
+  /// attempted; the first failure, if any, is rethrown after they settle.
   Future<void> flush() => _attemptLifecycle((child) => child.flush());
 
   /// Closes every child exposing equivalent lifecycle behavior.
+  ///
+  /// Children without a `close` method are ignored. All close operations are
+  /// attempted; the first failure, if any, is rethrown after they settle.
   Future<void> close() => _attemptLifecycle((child) => child.close());
 
   Future<void> _attemptLifecycle(Object? Function(dynamic child) invoke) async {

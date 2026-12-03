@@ -50,7 +50,7 @@ The examples create the output directory before constructing a `FileLogger`; `Fi
 - `withAttrs` returns a derived logger with persistent attrs. It does not mutate the original logger.
 - Attrs are structured values. Prefer keys such as `request_id`, `order_id`, and `duration` over embedding every value in the message.
 - Passing an `error` and `stackTrace` preserves diagnostic data in the structured record.
-- `TerminalLogger` is for people. Its examples use `TerminalThemeMode.passive` so they do not perform the default adaptive terminal-background probe in non-interactive demonstration runs.
+- `TerminalLogger` is for people. Its examples rely on the default passive theme mode, so they do not perform active terminal-background probes in non-interactive demonstration runs.
 - `MachineLogger` is for machine consumers. Its format is explicit; terminal detection never turns terminal output into JSON or vice versa.
 - By default, terminal and machine loggers route warnings and more severe events to stderr. Pass `stderrThreshold: null` where stdout-only behavior is required.
 - `FileLogger`, `CompositeLogger`, and `AsyncLogger` expose lifecycle behavior. Use `flush()`/`close()` at correctness-sensitive shutdown boundaries; closing an async logger also closes its inner logger when supported.

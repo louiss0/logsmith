@@ -1,7 +1,20 @@
 /// logsmith — use-case-oriented structured logging for Dart.
 ///
-/// This is the primary v2 API. Advanced record serialization utilities are
-/// available separately from `package:logsmith/serialization.dart`.
+/// This is the primary v2 API. Import this library when application code needs
+/// loggers, records, levels, themes, or logger composition:
+///
+/// - [TerminalLogger] writes human-oriented terminal text.
+/// - [MachineLogger] writes explicit JSON or logfmt for machine consumers.
+/// - [FileLogger] writes complete event frames to JSON, text, logfmt, YAML,
+///   TOML, or Mace artifacts.
+/// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
+///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
+///   logging.
+///
+/// Advanced record serialization utilities are available separately from
+/// `package:logsmith/serialization.dart`. That import is intended for custom
+/// file or transport machinery and deliberately does not expose delivery
+/// pipeline internals.
 ///
 /// The public v2 API follows semantic versioning. The machine structured
 /// schema is stable-additive rather than frozen against additive fields.

@@ -1,7 +1,10 @@
 import 'color.dart';
 
-/// Immutable ANSI style. Nullable attributes distinguish inheritance from an
-/// explicit false (notably for border weight hints).
+/// An immutable ANSI style with inheritable slots.
+///
+/// A null attribute means “inherit” or “unspecified”; an explicit false is a
+/// real value and therefore overrides an inherited true. This distinction is
+/// especially important for boolean attributes such as boldness.
 final class Style {
   /// Creates an immutable ANSI style with inheritable slots.
   const Style({
@@ -16,7 +19,14 @@ final class Style {
     this.hidden,
     this.strikethrough,
   });
+
+  /// The foreground and background colors, or null when inherited.
   final Color? fg, bg;
+
+  /// Boolean text attributes, or null when inherited.
+  ///
+  /// Explicit false values disable the corresponding rendition even when a
+  /// fallback style enables it.
   final bool? bold,
       dim,
       italic,
@@ -26,6 +36,11 @@ final class Style {
       hidden,
       strikethrough;
 
+  /// Returns a copy with the supplied non-null values replacing current ones.
+  ///
+  /// Because null means “unchanged” in this method, `copyWith` cannot clear
+  /// an already-set slot. Construct a new [Style] directly when a slot must
+  /// return to the inherited state.
   Style copyWith({
     Color? fg,
     Color? bg,
@@ -51,6 +66,7 @@ final class Style {
   );
 
   /// Returns this style with unset properties inherited from [base].
+  ///
   /// Explicit false values still win over true values in [base].
   Style fallback(Style base) => Style(
     fg: fg ?? base.fg,
@@ -65,7 +81,12 @@ final class Style {
     strikethrough: strikethrough ?? base.strikethrough,
   );
 
-  /// Apply this style at the current target depth. Reopens after nested resets.
+  /// Applies this style to [text] at the color depth described by [policy].
+  ///
+  /// Nested reset sequences are reopened so surrounding terminal styles do not
+  /// leak into the styled text. When [policy] is omitted, the current detected
+  /// terminal policy is used. If styling is disabled, SGR styling is stripped
+  /// while non-styling terminal sequences are preserved.
   String apply(String text, {ColorPolicy? policy}) {
     final target = policy ?? ColorPolicy.current;
     if (!target.enabled) return stripAnsiStyling(text);

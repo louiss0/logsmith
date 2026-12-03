@@ -89,7 +89,7 @@ final log = TerminalLogger.singleLine(
 );
 ```
 
-Use `TerminalThemeMode.passive` when active OSC-11 probing is inappropriate, or `TerminalThemeMode.static` with a specific `Theme` for exact snapshots. Use `TerminalColorMode.always` or `.never` when automatic color detection is not desired.
+`TerminalThemeMode.passive` is the default and avoids active OSC-11 probing. Choose `TerminalThemeMode.adaptive` when v1-style active probing is desired, or `TerminalThemeMode.static` with a specific `Theme` for exact snapshots. Use `TerminalColorMode.always` or `.never` when automatic color detection is not desired.
 
 Explicit variant selection also moves into the constructor. In v1 it was assembled through a formatter closure:
 

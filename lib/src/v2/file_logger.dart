@@ -29,6 +29,10 @@ DateTime Function() _fileClock() {
 }
 
 /// Called when file output fails.
+///
+/// The callback receives open/write/rotation/flush failures reported through
+/// the file logger error path. Throwing from the callback does not make the
+/// logging call rethrow; failures remain contained by the logger.
 typedef FileErrorHandler = void Function(Object error, StackTrace stackTrace);
 
 /// How time-based file rotation boundaries are chosen.
@@ -42,11 +46,16 @@ enum FileTimeRotationMode {
 
 /// File rotation configuration.
 ///
-/// Size caps are whole-event UTF-8 byte caps. Time-containing policies use
-/// UTC hybrid timestamp/sequence backup names. [maxFiles] counts retained
-/// backups, not the active file.
+/// Size caps are strict whole-event UTF-8 byte caps: an event is never split
+/// across files. Time-containing policies use UTC hybrid timestamp/sequence
+/// backup names. `maxFiles` counts retained backups, not the active file. All
+/// byte counts, periods, and backup counts must be positive.
 final class FileRotation {
   /// Creates a strict size-based rotation policy.
+  ///
+  /// Rotation occurs before writing an event that would exceed [maxBytes] in
+  /// the active file. If one complete event cannot fit in an empty file, the
+  /// event is rejected through the file logger's error path rather than split.
   factory FileRotation.size({required int maxBytes, int maxFiles = 5}) {
     _validatePositive(maxBytes, 'maxBytes');
     _validatePositive(maxFiles, 'maxFiles');
@@ -54,6 +63,9 @@ final class FileRotation {
   }
 
   /// Creates a time-based rotation policy.
+  ///
+  /// [mode] chooses UTC epoch-aligned boundaries or rolling boundaries measured
+  /// from file creation. [period] must be positive.
   factory FileRotation.time({
     required Duration period,
     FileTimeRotationMode mode = FileTimeRotationMode.aligned,
@@ -65,6 +77,9 @@ final class FileRotation {
   }
 
   /// Creates a rotation policy limited by both size and time.
+  ///
+  /// Whichever boundary is reached first rotates the active file. Both
+  /// [maxBytes] and [period] must be positive.
   factory FileRotation.sizeAndTime({
     required int maxBytes,
     required Duration period,
@@ -111,6 +126,38 @@ final class FileRotation {
 typedef _FileEventEncoder = String Function(Record record);
 
 /// A file-artifact logger that writes complete events in a selected format.
+///
+/// The file is opened eagerly and parent directories are not created. Events
+/// are written as complete frames, making artifacts safe to consume frame by
+/// frame even when rotation is enabled. Loggers returned by [withAttrs] share
+/// the same underlying file resource; closing any one of them closes that
+/// shared resource. Logging after close throws [StateError].
+///
+/// All format constructors accept the same lifecycle and metadata options:
+/// `rotation` bounds retained output, `flushOn` chooses a severity that
+/// triggers an immediate file flush, `append` selects append versus
+/// truncate-on-open, `onError` observes output failures, and
+/// `captureCaller`/`captureIsolate` opt into diagnostic metadata. `zoneAttrs`
+/// copies selected zone values into each record; its keys are attr names and
+/// its values are zone keys.
+///
+/// ```dart
+/// import 'dart:io';
+/// import 'package:logsmith/logsmith.dart';
+///
+/// Future<void> main() async {
+///   Directory('logs').createSync(recursive: true);
+///   final log = FileLogger(
+///     'logs/app.jsonl',
+///     rotation: FileRotation.size(maxBytes: 1024 * 1024, maxFiles: 5),
+///     flushOn: Level.error,
+///   );
+///
+///   log.info('import started', attrs: {'job_id': 'job-18'});
+///   log.error('import failed', attrs: {'row': 27});
+///   await log.close();
+/// }
+/// ```
 final class FileLogger extends Logger {
   /// Creates a JSON file logger opened eagerly at [path].
   ///
@@ -326,6 +373,12 @@ final class FileLogger extends Logger {
   final _FileResource _resource;
   final Level? _flushOn;
 
+  /// Writes one complete event frame to the active file.
+  ///
+  /// Rotation is evaluated as part of the write. Severities at or above the
+  /// configured `flushOn` threshold trigger an immediate flush. Logging after
+  /// close throws [StateError]; ordinary output failures are reported through
+  /// the configured error path.
   @override
   void log(
     Level level,
@@ -374,6 +427,11 @@ final class FileLogger extends Logger {
     return Future<void>.value();
   }
 
+  /// Returns a derived file logger sharing the same open file resource.
+  ///
+  /// Persistent attrs differ between the original and derived logger, but
+  /// their output frames, rotation state, flush behavior, and close lifecycle
+  /// are shared.
   @override
   FileLogger withAttrs(Map<String, Object?> attrs) => FileLogger._(
     _core.derive(attrs),

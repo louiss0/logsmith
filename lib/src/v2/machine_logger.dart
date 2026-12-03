@@ -26,11 +26,33 @@ R runWithMachineLoggerSinks<R>({
 );
 
 /// A machine-oriented stdout/stderr logger that emits structured output.
+///
+/// The selected format is explicit and terminal detection never changes it.
+/// The default constructor writes JSON; [MachineLogger.logfmt] writes
+/// dot-flattened logfmt. By default, warnings and more severe events go to
+/// stderr while lower severities go to stdout. Each event is emitted as one
+/// complete frame in a single write.
+///
+/// ```dart
+/// import 'package:logsmith/logsmith.dart';
+///
+/// void main() {
+///   final json = MachineLogger(name: 'audit');
+///   json.info('user signed in', attrs: {'user_id': 42});
+///
+///   final logfmt = MachineLogger.logfmt(name: 'audit');
+///   logfmt.warning('login requires review', attrs: {'reason': 'new device'});
+/// }
+/// ```
 final class MachineLogger extends Logger {
   /// Creates a JSON machine logger.
   ///
   /// Null [jsonIndent] emits compact JSON Lines; a non-null indent emits
   /// multiline pretty JSON with that many spaces per indentation level.
+  /// [stderrThreshold] compares levels numerically; pass null to keep every
+  /// event on stdout. [captureCaller] and [captureIsolate] opt into diagnostic
+  /// metadata, while [zoneAttrs] copies selected zone values into each record
+  /// (map keys are attr names and map values are zone keys).
   factory MachineLogger({
     String? name,
     int? jsonIndent,
@@ -64,6 +86,8 @@ final class MachineLogger extends Logger {
   ///
   /// Newline-containing strings use visual continuations; the transformation
   /// is presentational and does not preserve machine-parseable newline data.
+  /// Routing and metadata options have the same meaning as in the JSON
+  /// constructor.
   factory MachineLogger.logfmt({
     String? name,
     Level? stderrThreshold = Level.warning,
@@ -103,6 +127,10 @@ final class MachineLogger extends Logger {
     return sink is StringSink ? sink : null;
   }
 
+  /// Serializes and writes one complete machine-readable event frame.
+  ///
+  /// The frame is routed according to the configured stderr threshold. Output
+  /// failures are contained and reported through the fallback diagnostic path.
   @override
   void log(
     Level level,
@@ -133,6 +161,9 @@ final class MachineLogger extends Logger {
     return record.level >= threshold ? _stderr : _stdout;
   }
 
+  /// Returns a machine logger with additional persistent attrs.
+  ///
+  /// Format, stream routing, metadata capture, and logger name are preserved.
   @override
   MachineLogger withAttrs(Map<String, Object?> attrs) => MachineLogger._(
     _core.derive(attrs),

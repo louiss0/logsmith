@@ -3,7 +3,6 @@ import 'package:logsmith/logsmith.dart';
 void main() {
   final log = TerminalLogger.singleLine(
     name: 'checkout',
-    themeMode: TerminalThemeMode.passive,
     maxMessageWidth: 100,
     maxValueWidth: 80,
   );
@@ -42,10 +41,7 @@ void main() {
     );
   }
 
-  TerminalLogger.multiline(
-    name: 'checkout-worker',
-    themeMode: TerminalThemeMode.passive,
-  ).warning(
+  TerminalLogger.multiline(name: 'checkout-worker').warning(
     'inventory response was slow\nfalling back to cached stock counts',
     attrs: {
       'retry': {'attempt': 2, 'delay': const Duration(milliseconds: 250)},
@@ -54,7 +50,6 @@ void main() {
 
   TerminalLogger.boxed(
     name: 'release',
-    themeMode: TerminalThemeMode.passive,
     borderTheme: BorderTheme.rounded,
   ).success(
     'deployment complete',

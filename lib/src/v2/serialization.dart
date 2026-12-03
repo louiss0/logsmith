@@ -23,6 +23,9 @@ abstract interface class RecordSerializer {
 /// frame ends with one newline.
 final class JsonRecordSerializer implements RecordSerializer {
   /// Creates a JSON serializer with optional pretty-print indentation.
+  ///
+  /// Null [indent] emits compact JSON Lines. A negative indent throws
+  /// [ArgumentError].
   factory JsonRecordSerializer({int? indent}) {
     if (indent != null && indent < 0) {
       throw ArgumentError.value(indent, 'indent', 'must be nonnegative');
@@ -40,6 +43,7 @@ final class JsonRecordSerializer implements RecordSerializer {
 
   final JsonEncoder _encoder;
 
+  /// Encodes [record] as one newline-terminated JSON event frame.
   @override
   String encode(Record record) =>
       '${_encoder.convert(machineRecordToValueTree(record))}\n';
@@ -57,6 +61,7 @@ final class LogfmtRecordSerializer implements RecordSerializer {
   /// How embedded newline characters are represented.
   final LogfmtNewlineMode newlineMode;
 
+  /// Encodes [record] as one newline-terminated logfmt event frame.
   @override
   String encode(Record record) =>
       '${encodeLogfmtRecord(record, newlineMode: newlineMode)}\n';
@@ -74,6 +79,7 @@ final class TextRecordSerializer implements RecordSerializer {
   /// Whether embedded newlines are escaped or use visual continuations.
   final FileTextLayout layout;
 
+  /// Encodes [record] as one newline-terminated plain-text event frame.
   @override
   String encode(Record record) => '${encodeFileTextRecord(record, layout)}\n';
 }
@@ -87,6 +93,7 @@ final class YamlRecordSerializer implements RecordSerializer {
   /// Creates a YAML document serializer.
   const YamlRecordSerializer();
 
+  /// Encodes [record] as one YAML document frame beginning with `---`.
   @override
   String encode(Record record) => encodeYamlFileEvent(record);
 }
@@ -100,6 +107,7 @@ final class TomlRecordSerializer implements RecordSerializer {
   /// Creates a TOML event serializer.
   const TomlRecordSerializer();
 
+  /// Encodes [record] as one TOML array-of-tables event frame.
   @override
   String encode(Record record) => encodeTomlFileEvent(record);
 }
@@ -113,6 +121,7 @@ final class MaceRecordSerializer implements RecordSerializer {
   /// Creates a canonical multiline Mace serializer.
   const MaceRecordSerializer();
 
+  /// Encodes [record] as one canonical multiline Mace document frame.
   @override
   String encode(Record record) => encodeMaceFileEvent(record);
 }

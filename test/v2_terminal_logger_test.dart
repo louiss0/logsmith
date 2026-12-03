@@ -171,6 +171,26 @@ void main() {
       unawaited(input.close());
     });
 
+    test('passive mode is the default and skips active probing', () {
+      final input = StreamController<List<int>>();
+      final captured = captureTerminalOutput(
+        () {
+          TerminalLogger.singleLine(
+            theme: testLightTheme,
+            colorMode: TerminalColorMode.always,
+          ).info('default passive');
+        },
+        terminal: true,
+        probeInput: input.stream,
+        colorEnvironment: const {'COLORFGBG': '0;15'},
+      );
+
+      final output = captured.stdout.text;
+      expect(output, contains('[32mdefault passive[0m'));
+      expect(output, isNot(contains(']11;?')));
+      unawaited(input.close());
+    });
+
     test('passive mode follows COLORFGBG without writing an OSC-11 probe', () {
       final input = StreamController<List<int>>();
       final captured = captureTerminalOutput(
@@ -201,6 +221,7 @@ void main() {
           () {
             logger = TerminalLogger.singleLine(
               theme: testLightTheme,
+              themeMode: TerminalThemeMode.adaptive,
               colorMode: TerminalColorMode.always,
             );
           },
@@ -235,10 +256,12 @@ void main() {
           () {
             firstLogger = TerminalLogger.singleLine(
               theme: testLightTheme,
+              themeMode: TerminalThemeMode.adaptive,
               colorMode: TerminalColorMode.always,
             );
             secondLogger = TerminalLogger.singleLine(
               theme: testLightTheme,
+              themeMode: TerminalThemeMode.adaptive,
               colorMode: TerminalColorMode.always,
             );
           },
@@ -262,6 +285,7 @@ void main() {
           body: () {
             thirdLogger = TerminalLogger.singleLine(
               theme: testLightTheme,
+              themeMode: TerminalThemeMode.adaptive,
               colorMode: TerminalColorMode.always,
             );
           },
@@ -288,6 +312,7 @@ void main() {
         () {
           logger = TerminalLogger.singleLine(
             theme: testDarkTheme,
+            themeMode: TerminalThemeMode.adaptive,
             colorMode: TerminalColorMode.always,
           );
         },
@@ -316,6 +341,7 @@ void main() {
           () {
             logger = TerminalLogger.singleLine(
               theme: testDarkTheme,
+              themeMode: TerminalThemeMode.adaptive,
               colorMode: TerminalColorMode.always,
             );
           },
@@ -343,6 +369,7 @@ void main() {
         () {
           logger = TerminalLogger.singleLine(
             theme: testDarkTheme,
+            themeMode: TerminalThemeMode.adaptive,
             colorMode: TerminalColorMode.always,
           );
         },
@@ -366,6 +393,7 @@ void main() {
         () {
           logger = TerminalLogger.singleLine(
             theme: testLightTheme,
+            themeMode: TerminalThemeMode.adaptive,
             colorMode: TerminalColorMode.always,
           );
         },
@@ -396,6 +424,7 @@ void main() {
           () {
             logger = TerminalLogger.singleLine(
               theme: testLightTheme,
+              themeMode: TerminalThemeMode.adaptive,
               colorMode: TerminalColorMode.always,
             );
           },
@@ -430,7 +459,8 @@ void main() {
       final input = StreamController<List<int>>();
       final captured = captureTerminalOutput(
         () {
-          TerminalLogger.singleLine().info('machine output');
+          TerminalLogger.singleLine(themeMode: TerminalThemeMode.adaptive)
+              .info('machine output');
         },
         terminal: true,
         probeInput: input.stream,
@@ -448,8 +478,10 @@ void main() {
       final input = StreamController<List<int>>();
       final captured = captureTerminalOutput(
         () {
-          TerminalLogger.singleLine(colorMode: TerminalColorMode.always)
-              .info('forced output');
+          TerminalLogger.singleLine(
+            themeMode: TerminalThemeMode.adaptive,
+            colorMode: TerminalColorMode.always,
+          ).info('forced output');
         },
         terminal: true,
         probeInput: input.stream,

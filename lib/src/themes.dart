@@ -8,10 +8,13 @@ Color _hex(String h) {
   return Color.rgb((v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff);
 }
 
-/// The bundled default theme catalog: 40 base16-derived schemes (favoring
-/// dark+light sibling families), all 4 catppuccin flavors, and 6 Gogh picks —
-/// 50 themes total. Corpus selection: `.scratch/logsmith/issues/09` and
-/// `docs/spec-v1.md` §6.
+/// The bundled terminal theme catalog.
+///
+/// The catalog contains 50 theme definitions: 40 base16-derived schemes
+/// (favoring dark+light sibling families), all 4 Catppuccin flavors, and 6
+/// Gogh ports. Use [all] to enumerate the catalog, [byName] to resolve a
+/// stable name slug, and [pairFor] or [defaultPair] when explicit dark/light
+/// variants are needed.
 ///
 /// ## base16 → slot derivation table
 ///
@@ -155,6 +158,7 @@ abstract final class Themes {
 
   // ── catppuccin (4 flavors) ─────────────────────────────────────────────
 
+  /// Bundled dark theme using the `catppuccin-mocha` palette.
   static final catppuccinMocha = _scheme(
     'catppuccin-mocha',
     ThemeVariant.dark,
@@ -178,6 +182,8 @@ abstract final class Themes {
       'eba0ac',
     ],
   );
+
+  /// Bundled light theme using the `catppuccin-latte` palette.
   static final catppuccinLatte = _scheme(
     'catppuccin-latte',
     ThemeVariant.light,
@@ -201,6 +207,8 @@ abstract final class Themes {
       'e64553',
     ],
   );
+
+  /// Bundled dark theme using the `catppuccin-frappe` palette.
   static final catppuccinFrappe = _scheme(
     'catppuccin-frappe',
     ThemeVariant.dark,
@@ -224,6 +232,8 @@ abstract final class Themes {
       'ea999c',
     ],
   );
+
+  /// Bundled dark theme using the `catppuccin-macchiato` palette.
   static final catppuccinMacchiato = _scheme(
     'catppuccin-macchiato',
     ThemeVariant.dark,
@@ -250,6 +260,7 @@ abstract final class Themes {
 
   // ── base16 families (40) ───────────────────────────────────────────────
 
+  /// Bundled dark theme using the `base16-gruvbox-dark-medium` palette.
   static final base16GruvboxDarkMedium = _scheme(
     'base16-gruvbox-dark-medium',
     ThemeVariant.dark,
@@ -273,6 +284,8 @@ abstract final class Themes {
       'd65d0e',
     ],
   );
+
+  /// Bundled dark theme using the `base16-gruvbox-dark-hard` palette.
   static final base16GruvboxDarkHard = _scheme(
     'base16-gruvbox-dark-hard',
     ThemeVariant.dark,
@@ -296,6 +309,8 @@ abstract final class Themes {
       'd65d0e',
     ],
   );
+
+  /// Bundled light theme using the `base16-gruvbox-light-medium` palette.
   static final base16GruvboxLightMedium = _scheme(
     'base16-gruvbox-light-medium',
     ThemeVariant.light,
@@ -319,6 +334,8 @@ abstract final class Themes {
       'd65d0e',
     ],
   );
+
+  /// Bundled light theme using the `base16-gruvbox-light-hard` palette.
   static final base16GruvboxLightHard = _scheme(
     'base16-gruvbox-light-hard',
     ThemeVariant.light,
@@ -342,6 +359,8 @@ abstract final class Themes {
       'd65d0e',
     ],
   );
+
+  /// Bundled dark theme using the `base16-solarized-dark` palette.
   static final base16SolarizedDark = _scheme(
     'base16-solarized-dark',
     ThemeVariant.dark,
@@ -365,6 +384,8 @@ abstract final class Themes {
       'd33682',
     ],
   );
+
+  /// Bundled light theme using the `base16-solarized-light` palette.
   static final base16SolarizedLight = _scheme(
     'base16-solarized-light',
     ThemeVariant.light,
@@ -399,6 +420,8 @@ abstract final class Themes {
       fatal: Color.rgb(0xa2, 0x3a, 0x12),
     ),
   );
+
+  /// Bundled dark theme using the `base16-tomorrow-night` palette.
   static final base16TomorrowNight = _scheme(
     'base16-tomorrow-night',
     ThemeVariant.dark,
@@ -422,6 +445,8 @@ abstract final class Themes {
       'a3685a',
     ],
   );
+
+  /// Bundled light theme using the `base16-tomorrow` palette.
   static final base16Tomorrow = _scheme(
     'base16-tomorrow',
     ThemeVariant.light,
@@ -445,6 +470,8 @@ abstract final class Themes {
       'a3685a',
     ],
   );
+
+  /// Bundled dark theme using the `base16-tomorrow-night-eighties` palette.
   static final base16TomorrowNightEighties = _scheme(
     'base16-tomorrow-night-eighties',
     ThemeVariant.dark,
@@ -468,6 +495,8 @@ abstract final class Themes {
       'd27b53',
     ],
   );
+
+  /// Bundled dark theme using the `base16-atelier-forest` palette.
   static final base16AtelierForest = _scheme(
     'base16-atelier-forest',
     ThemeVariant.dark,
@@ -491,6 +520,8 @@ abstract final class Themes {
       'c33ff3',
     ],
   );
+
+  /// Bundled light theme using the `base16-atelier-forest-light` palette.
   static final base16AtelierForestLight = _scheme(
     'base16-atelier-forest-light',
     ThemeVariant.light,
@@ -525,6 +556,8 @@ abstract final class Themes {
       fatal: Color.rgb(0xa3, 0x2f, 0xc9),
     ),
   );
+
+  /// Bundled dark theme using the `base16-atelier-heath` palette.
   static final base16AtelierHeath = _scheme(
     'base16-atelier-heath',
     ThemeVariant.dark,
@@ -548,6 +581,8 @@ abstract final class Themes {
       'cc33cc',
     ],
   );
+
+  /// Bundled light theme using the `base16-atelier-heath-light` palette.
   static final base16AtelierHeathLight = _scheme(
     'base16-atelier-heath-light',
     ThemeVariant.light,
@@ -580,6 +615,8 @@ abstract final class Themes {
       fatal: Color.rgb(0xa8, 0x28, 0xa4),
     ),
   );
+
+  /// Bundled dark theme using the `base16-material-darker` palette.
   static final base16MaterialDarker = _scheme(
     'base16-material-darker',
     ThemeVariant.dark,
@@ -603,6 +640,8 @@ abstract final class Themes {
       'ff5370',
     ],
   );
+
+  /// Bundled light theme using the `base16-material-lighter` palette.
   static final base16MaterialLighter = _scheme(
     'base16-material-lighter',
     ThemeVariant.light,
@@ -626,6 +665,8 @@ abstract final class Themes {
       'e53935',
     ],
   );
+
+  /// Bundled dark theme using the `base16-google-dark` palette.
   static final base16GoogleDark = _scheme(
     'base16-google-dark',
     ThemeVariant.dark,
@@ -649,6 +690,8 @@ abstract final class Themes {
       '3971ed',
     ],
   );
+
+  /// Bundled light theme using the `base16-google-light` palette.
   static final base16GoogleLight = _scheme(
     'base16-google-light',
     ThemeVariant.light,
@@ -681,6 +724,8 @@ abstract final class Themes {
       fatal: Color.rgb(0xc9, 0x50, 0x2b),
     ),
   );
+
+  /// Bundled dark theme using the `base16-ia-dark` palette.
   static final base16IaDark = _scheme(
     'base16-ia-dark',
     ThemeVariant.dark,
@@ -704,6 +749,8 @@ abstract final class Themes {
       '8b6c37',
     ],
   );
+
+  /// Bundled light theme using the `base16-ia-light` palette.
   static final base16IaLight = _scheme(
     'base16-ia-light',
     ThemeVariant.light,
@@ -727,6 +774,8 @@ abstract final class Themes {
       '8b6c37',
     ],
   );
+
+  /// Bundled dark theme using the `base16-edge-dark` palette.
   static final base16EdgeDark = _scheme(
     'base16-edge-dark',
     ThemeVariant.dark,
@@ -750,6 +799,8 @@ abstract final class Themes {
       '5e81ac',
     ],
   );
+
+  /// Bundled light theme using the `base16-edge-light` palette.
   static final base16EdgeLight = _scheme(
     'base16-edge-light',
     ThemeVariant.light,
@@ -773,6 +824,8 @@ abstract final class Themes {
       '5e81ac',
     ],
   );
+
+  /// Bundled dark theme using the `base16-standardized-dark` palette.
   static final base16StandardizedDark = _scheme(
     'base16-standardized-dark',
     ThemeVariant.dark,
@@ -796,6 +849,8 @@ abstract final class Themes {
       'aa793f',
     ],
   );
+
+  /// Bundled light theme using the `base16-standardized-light` palette.
   static final base16StandardizedLight = _scheme(
     'base16-standardized-light',
     ThemeVariant.light,
@@ -819,6 +874,8 @@ abstract final class Themes {
       'aa793f',
     ],
   );
+
+  /// Bundled dark theme using the `base16-horizon-dark` palette.
   static final base16HorizonDark = _scheme(
     'base16-horizon-dark',
     ThemeVariant.dark,
@@ -842,6 +899,8 @@ abstract final class Themes {
       'f09383',
     ],
   );
+
+  /// Bundled light theme using the `base16-horizon-light` palette.
   static final base16HorizonLight = _scheme(
     'base16-horizon-light',
     ThemeVariant.light,
@@ -874,6 +933,8 @@ abstract final class Themes {
       fatal: Color.rgb(0xd1, 0x7f, 0x6c),
     ),
   );
+
+  /// Bundled dark theme using the `base16-rose-pine` palette.
   static final base16RosePine = _scheme(
     'base16-rose-pine',
     ThemeVariant.dark,
@@ -897,6 +958,8 @@ abstract final class Themes {
       '9ccfd8',
     ],
   );
+
+  /// Bundled dark theme using the `base16-rose-pine-moon` palette.
   static final base16RosePineMoon = _scheme(
     'base16-rose-pine-moon',
     ThemeVariant.dark,
@@ -920,6 +983,8 @@ abstract final class Themes {
       '9ccfd8',
     ],
   );
+
+  /// Bundled light theme using the `base16-rose-pine-dawn` palette.
   static final base16RosePineDawn = _scheme(
     'base16-rose-pine-dawn',
     ThemeVariant.light,
@@ -943,6 +1008,8 @@ abstract final class Themes {
       '56949f',
     ],
   );
+
+  /// Bundled dark theme using the `base16-onedark` palette.
   static final base16Onedark = _scheme(
     'base16-onedark',
     ThemeVariant.dark,
@@ -966,6 +1033,8 @@ abstract final class Themes {
       'be5046',
     ],
   );
+
+  /// Bundled light theme using the `base16-one-light` palette.
   static final base16OneLight = _scheme(
     'base16-one-light',
     ThemeVariant.light,
@@ -989,6 +1058,8 @@ abstract final class Themes {
       'ca1243',
     ],
   );
+
+  /// Bundled dark theme using the `base16-papercolor-dark` palette.
   static final base16PapercolorDark = _scheme(
     'base16-papercolor-dark',
     ThemeVariant.dark,
@@ -1012,6 +1083,8 @@ abstract final class Themes {
       'd70000',
     ],
   );
+
+  /// Bundled light theme using the `base16-papercolor-light` palette.
   static final base16PapercolorLight = _scheme(
     'base16-papercolor-light',
     ThemeVariant.light,
@@ -1035,6 +1108,8 @@ abstract final class Themes {
       '005f87',
     ],
   );
+
+  /// Bundled dark theme using the `base16-summerfruit-dark` palette.
   static final base16SummerfruitDark = _scheme(
     'base16-summerfruit-dark',
     ThemeVariant.dark,
@@ -1058,6 +1133,8 @@ abstract final class Themes {
       'cc6633',
     ],
   );
+
+  /// Bundled light theme using the `base16-summerfruit-light` palette.
   static final base16SummerfruitLight = _scheme(
     'base16-summerfruit-light',
     ThemeVariant.light,
@@ -1092,6 +1169,8 @@ abstract final class Themes {
   );
 
   // base16 dark-only picks (pair falls back to catppuccin-latte)
+
+  /// Bundled dark theme using the `base16-dracula` palette.
   static final base16Dracula = _scheme(
     'base16-dracula',
     ThemeVariant.dark,
@@ -1115,6 +1194,8 @@ abstract final class Themes {
       '00f769',
     ],
   );
+
+  /// Bundled dark theme using the `base16-nord` palette.
   static final base16Nord = _scheme(
     'base16-nord',
     ThemeVariant.dark,
@@ -1138,6 +1219,8 @@ abstract final class Themes {
       '5e81ac',
     ],
   );
+
+  /// Bundled dark theme using the `base16-ocean` palette.
   static final base16Ocean = _scheme(
     'base16-ocean',
     ThemeVariant.dark,
@@ -1161,6 +1244,8 @@ abstract final class Themes {
       'ab7967',
     ],
   );
+
+  /// Bundled dark theme using the `base16-oceanic-next` palette.
   static final base16OceanicNext = _scheme(
     'base16-oceanic-next',
     ThemeVariant.dark,
@@ -1184,6 +1269,8 @@ abstract final class Themes {
       'ab7967',
     ],
   );
+
+  /// Bundled dark theme using the `base16-monokai` palette.
   static final base16Monokai = _scheme(
     'base16-monokai',
     ThemeVariant.dark,
@@ -1207,6 +1294,8 @@ abstract final class Themes {
       'cc6633',
     ],
   );
+
+  /// Bundled dark theme using the `base16-gruvbox-material-dark-medium` palette.
   static final base16GruvboxMaterialDarkMedium = _scheme(
     'base16-gruvbox-material-dark-medium',
     ThemeVariant.dark,
@@ -1233,6 +1322,7 @@ abstract final class Themes {
 
   // ── Gogh picks (6) ─────────────────────────────────────────────────────
 
+  /// Bundled dark theme using the `tokyo-night` palette.
   static final tokyoNight = _gogh(
     'tokyo-night',
     ThemeVariant.dark,
@@ -1258,6 +1348,8 @@ abstract final class Themes {
       'c0caf5',
     ],
   );
+
+  /// Bundled light theme using the `tokyo-night-light` palette.
   static final tokyoNightLight = _gogh(
     'tokyo-night-light',
     ThemeVariant.light,
@@ -1283,6 +1375,8 @@ abstract final class Themes {
       '3760bf',
     ],
   );
+
+  /// Bundled dark theme using the `gogh-one-half-dark` palette.
   static final goghOneHalfDark = _gogh(
     'gogh-one-half-dark',
     ThemeVariant.dark,
@@ -1308,6 +1402,8 @@ abstract final class Themes {
       'dcdfe4',
     ],
   );
+
+  /// Bundled light theme using the `gogh-one-half-light` palette.
   static final goghOneHalfLight = _gogh(
     'gogh-one-half-light',
     ThemeVariant.light,
@@ -1333,6 +1429,8 @@ abstract final class Themes {
       'fafafa',
     ],
   );
+
+  /// Bundled dark theme using the `gogh-horizon` palette.
   static final goghHorizon = _gogh(
     'gogh-horizon',
     ThemeVariant.dark,
@@ -1358,6 +1456,8 @@ abstract final class Themes {
       'fdf0ed',
     ],
   );
+
+  /// Bundled dark theme using the `gogh-palenight` palette.
   static final goghPalenight = _gogh(
     'gogh-palenight',
     ThemeVariant.dark,
@@ -1442,7 +1542,7 @@ abstract final class Themes {
     for (final t in all) t.name: t,
   });
 
-  /// Look up a bundled theme by its `name` slug, or null.
+  /// Returns the bundled theme for its `name` slug, or null when absent.
   static Theme? byName(String name) => _byName[name];
 
   /// The declared opposite-variant sibling of [theme], resolved through the
@@ -1450,10 +1550,11 @@ abstract final class Themes {
   static Theme? siblingOf(Theme theme) =>
       theme.pair == null ? null : _byName[theme.pair];
 
-  /// Resolve [theme] into a dark↔light [ThemePair] for OSC-11 auto-switch.
-  /// Follows the theme's declared [Theme.pair]; unpaired or mismatched
-  /// declarations fall back to the catppuccin default pair for the missing
-  /// side.
+  /// Resolves [theme] into a dark/light [ThemePair].
+  ///
+  /// The result follows the theme's declared [Theme.pair]. Unpaired or
+  /// mismatched declarations fall back to the Catppuccin default pair for the
+  /// missing side.
   static ThemePair pairFor(Theme theme) {
     final sibling = siblingOf(theme);
     if (theme.variant == ThemeVariant.dark) {

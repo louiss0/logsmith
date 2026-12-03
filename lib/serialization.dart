@@ -1,4 +1,11 @@
-/// Advanced v2 Record serialization utilities.
+/// Advanced v2 record serialization utilities.
+///
+/// Import this library when custom transport or storage machinery needs to
+/// serialize immutable `Record` values without using logsmith's built-in
+/// loggers. Serializers return complete event frames, including frame
+/// terminators and document markers; opening files, routing streams, retrying
+/// writes, and delivering bytes intentionally remain the caller's
+/// responsibility.
 ///
 /// This import is independent of the primary logger API and deliberately does
 /// not expose handlers, sinks, stream policies, probes, or delivery machinery.

@@ -4,10 +4,7 @@ import 'package:logsmith/logsmith.dart';
 
 Logger createBackupLogger({required bool verbose}) {
   if (verbose) {
-    return TerminalLogger.singleLine(
-      name: 'backup',
-      themeMode: TerminalThemeMode.passive,
-    );
+    return TerminalLogger.singleLine(name: 'backup');
   }
   return SilentLogger(name: 'backup');
 }
