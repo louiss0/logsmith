@@ -4,7 +4,7 @@
 
 **Blocked by:** 14
 
-**Status:** claimed
+**Status:** resolved
 **Labels:** ready-for-agent
 
 - [ ] README quickstart demonstrates method-first logging with TerminalLogger and injection through Logger.
@@ -15,3 +15,17 @@
 - [ ] Structured changelog organizes removed, replaced, and added APIs.
 - [ ] Every removed public v1 export has a migration path or explicit no-replacement note.
 - [ ] Examples are executable or compile-checked where practical.
+
+## Answer
+
+Completed the v2 user-documentation and migration surface. The repository now includes a README quickstart and documentation links, use-case guides for terminal, machine, file, and composition/custom logging, a structured v2 changelog, and a v1-to-v2 migration guide with exhaustive removed-export coverage. Migration examples cover terminal/injection, machine/file/async, and composition/custom serialization paths and are compile-checked or executable where practical. API documentation was added across the public v2 surface, and documentation-contract tests guard the migration/export coverage.
+
+Verification evidence from the ticket branch:
+
+- `dart format --output=none --set-exit-if-changed .` — passed with 0 changes.
+- `dart analyze` — no issues found.
+- `dart test` — 187 tests passed, all tests passed.
+- The composition/custom and machine/file/async migration examples ran successfully.
+
+- Final implementation commit: `12424839c507357954fc9dd797dbe0eb93db9bf7` (`Document the v2 migration and use-case APIs`).
+- The changelog intentionally remains under `Unreleased` until an actual v2 release version is chosen.
