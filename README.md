@@ -199,6 +199,8 @@ Run the executable API tour from a source checkout:
 dart run example/logsmith_example.dart
 ```
 
+For focused, runnable examples of every logger implementation, see [`example/README.md`](example/README.md).
+
 Repository checks:
 
 ```sh

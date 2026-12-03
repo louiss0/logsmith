@@ -278,5 +278,49 @@ void main() {
       final guide = File('docs/migration-v1-to-v2.md').readAsStringSync();
       expect(guide, contains('example/migration/'));
     });
+
+    test(
+      'practical logger examples exist, are documented, and compile',
+      () async {
+        final examples = [
+          'example/terminal_logger.dart',
+          'example/machine_logger.dart',
+          'example/file_logger.dart',
+          'example/silent_logger.dart',
+          'example/composite_logger.dart',
+          'example/async_logger.dart',
+          'example/callback_logger.dart',
+          'example/custom_logger.dart',
+        ];
+        for (final path in examples) {
+          expect(File(path).existsSync(), isTrue, reason: '$path must exist');
+        }
+
+        final readme = File('example/README.md');
+        expect(
+          readme.existsSync(),
+          isTrue,
+          reason: 'example README must exist',
+        );
+        final readmeText = readme.readAsStringSync();
+        for (final path in examples) {
+          final fileName = path.substring('example/'.length);
+          expect(
+            readmeText,
+            contains(fileName),
+            reason: 'example README must document $fileName',
+          );
+        }
+
+        final result = await Process.run('dart', ['analyze', ...examples]);
+        expect(
+          result.exitCode,
+          0,
+          reason:
+              'practical logger examples failed analysis:\n'
+              '${result.stdout}\n${result.stderr}',
+        );
+      },
+    );
   });
 }
