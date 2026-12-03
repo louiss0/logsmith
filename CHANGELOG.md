@@ -1,4 +1,4 @@
-## Unreleased — v2 use-case logger API
+## 2.0.0 — v2 use-case logger API
 
 This is a clean major-version break from the v1 pipeline API. See `docs/migration-v1-to-v2.md` for task-oriented migration examples and the exhaustive removed-export inventory.
 
@@ -24,7 +24,7 @@ This is a clean major-version break from the v1 pipeline API. See `docs/migratio
 ### Added
 
 - A method-first controlled-inheritance `Logger` interface with package-owned level extension methods and immutable `withAttrs` derivation.
-- `TerminalLogger` rendering shapes, adaptive/passive/static theme modes, automatic/forced/disabled color modes, stderr thresholds, width controls, and opt-in caller/isolate metadata.
+- `TerminalLogger` rendering shapes, passive theme selection by default with opt-in adaptive/static modes, automatic/forced/disabled color modes, stderr thresholds, width controls, and opt-in caller/isolate metadata.
 - `MachineLogger` JSON and logfmt output using the stable-additive structured schema with explicit `levelValue`.
 - `FileLogger` JSON, text, logfmt, YAML, TOML, and Mace constructors with complete event framing, eager lifecycle, explicit flush/close operations, error reporting, and size/time rotation.
 - `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, and `SilentLogger` adapters.
