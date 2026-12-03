@@ -1,217 +1,153 @@
 # logsmith
 
-`logsmith` is a pure-Dart structured-logging library for command-line and server programs. Version 2 is organized around use-case loggers rather than user-assembled output pipelines: choose a terminal, machine, file, silent, composite, asynchronous, or callback logger, then call methods such as `info` and `error` on it.
+logsmith is a pure-Dart structured-logging library for command-line and server applications. It helps application developers keep useful event data separate from message text, then send each event to people at a terminal, machine consumers, files, or more than one destination. The examples below show the main logger workflows directly.
 
-[![version](https://img.shields.io/github/v/tag/louiss0/logsmith?label=version)](https://github.com/louiss0/logsmith/tags) [![CI](https://img.shields.io/github/actions/workflow/status/louiss0/logsmith/ci.yml?branch=main)](https://github.com/louiss0/logsmith/actions/workflows/ci.yml) [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/louiss0/logsmith/ci.yml?branch=main)](https://github.com/louiss0/logsmith/actions/workflows/ci.yml) [![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
 
-## Quick start
+> The repository currently exposes the v2 API, which is unreleased; `pubspec.yaml` still declares version `1.0.0`. Check the package version before assuming the published package has the same API.
 
-Add the package (the supported SDK range is declared in [`pubspec.yaml`](pubspec.yaml)):
+## How it works
 
-```sh
-dart pub add logsmith
-```
+A logger turns a call into a structured **Record** containing a level, message, timestamp, attributes, and optional diagnostic data such as an error and stack trace. Choose a logger for the destination; the logger handles event construction, formatting, routing, and delivery. Application code can depend on the shared `Logger` type instead of an output pipeline.
 
-Create or inject a `Logger`, then log through methods:
+`withAttrs` returns a derived logger with persistent attributes. It does not mutate the original logger, and attributes passed at the call site override persistent values with the same key. Attribute values can be strings, numbers, booleans, dates, durations, URIs, nulls, and nested maps or iterables.
+
+## Terminal logging
+
+Use `TerminalLogger` for human-readable text. Pick single-line, multiline, or boxed rendering at construction; terminal capability affects styling, not the output format.
 
 ```dart
 import 'package:logsmith/logsmith.dart';
 
-void runJob(Logger log) {
-  log.info('job started', attrs: {'job': 'billing-import'});
-}
-
 void main() {
-  final log = TerminalLogger.singleLine(name: 'billing');
+  final log = TerminalLogger.singleLine(name: 'checkout');
+  final request = log.withAttrs({'request_id': 'req-42'});
 
-  runJob(log);
-  log.success(
-    'invoice charged',
-    attrs: {
-      'invoice_id': 'inv-1024',
-      'amount': 19.99,
-      'currency': 'USD',
-    },
+  request.info('request started', attrs: {'route': '/orders'});
+  request.success(
+    'order accepted',
+    attrs: {'order_id': 'ord-7341', 'total': 42.50},
   );
 
-  log.withAttrs({'request_id': 'req-42'}).info('charge confirmed');
+  TerminalLogger.multiline(name: 'worker').warning(
+    'upstream timed out\nretrying with a backoff',
+    attrs: {'attempt': 2, 'delay': const Duration(milliseconds: 250)},
+  );
+
+  TerminalLogger.boxed(name: 'release').info('deployment complete');
 }
 ```
 
-There is no package-owned default logger and no top-level `info(...)` API. Application code that needs destination independence should accept the shared `Logger` type.
-
-## Documentation
-
-- [Terminal logging](docs/use-cases/terminal.md): rendering shapes, themes, color behavior, routing, widths, and metadata.
-- [Machine logging](docs/use-cases/machine.md): stable schema, JSON framing, logfmt caveats, routing, and ordering.
-- [File logging](docs/use-cases/file.md): format framing, rotation, durability, lifecycle, errors, and file-sharing limitations.
-- [Composition and custom output](docs/use-cases/composition-custom.md): silent, composite, async, callback, and custom loggers.
-- [Migrating from v1 to v2](docs/migration-v1-to-v2.md): task-oriented examples and the exhaustive removed-export inventory.
-- [Changelog](CHANGELOG.md): removed, replaced, and added APIs.
-
-## Use-case loggers
-
-### TerminalLogger
-
-`TerminalLogger` writes human-oriented terminal text. Terminal capability affects styling and presentation, never the format.
+Terminal color can be automatic, forced, or disabled. Passive theme selection is the default; opt into active background detection when desired:
 
 ```dart
-final compact = TerminalLogger.singleLine(name: 'api');
-final expanded = TerminalLogger.multiline(name: 'worker');
-final framed = TerminalLogger.boxed(
-  name: 'release',
-  borderTheme: BorderTheme.rounded,
+final plain = TerminalLogger.singleLine(
+  colorMode: TerminalColorMode.never,
 );
-
-compact.info('one physical line');
-expanded.warning('preserved\nacross lines');
-framed.success('deployment complete');
+final adaptive = TerminalLogger.singleLine(
+  themeMode: TerminalThemeMode.adaptive,
+);
 ```
 
-- `.singleLine` escapes embedded newlines and defaults message/scalar-value widths to 120 terminal cells.
-- `.multiline` preserves multiline content with `  │ ` continuations.
-- `.boxed` renders a border frame with level, logger name, and timestamp in the heading.
-- `TerminalThemeMode.adaptive` is the default; use `.passive` or `.static` when active OSC-11 probing is inappropriate.
-- `TerminalColorMode.auto`, `.always`, and `.never` control SGR styling without changing the output format.
-- `stderrThreshold` defaults to `Level.warning`; pass `null` to keep all output on stdout.
+## Machine-readable logging
 
-### MachineLogger
-
-`MachineLogger` writes explicit structured output to stdout/stderr. It never changes format or styling based on terminal or machine-consumer detection.
+Use `MachineLogger` when output is consumed by a program, CI job, or pipe. It writes compact JSON Lines by default. Select logfmt explicitly when that format is more convenient; terminal detection never changes the chosen format.
 
 ```dart
 final json = MachineLogger(name: 'audit');
-final prettyJson = MachineLogger(jsonIndent: 2);
-final logfmt = MachineLogger.logfmt();
+json.info('user signed in', attrs: {
+  'user_id': 42,
+  'source': 'oauth',
+});
 
-json.info('compact JSON Lines event');
-prettyJson.info('multiline JSON event');
-logfmt.info('logfmt event');
-```
-
-JSON output uses the stable-additive machine schema with `level`, `levelValue`, UTC `time`, `message`, optional `name`, `attrs`, and optional diagnostic metadata. Compact output is JSON Lines; non-null indentation intentionally produces multiline JSON values.
-
-### FileLogger
-
-`FileLogger` writes complete framed events to a file artifact.
-
-```dart
-final log = FileLogger(
-  'logs/app.jsonl',
-  rotation: FileRotation.size(maxBytes: 1024 * 1024),
-);
-
-log.info('written as compact JSON Lines');
-await log.close();
-```
-
-Constructors are available for JSON (the unnamed constructor), text, logfmt, YAML, TOML, and Mace. Files open eagerly, `flush()` and `close()` are explicit lifecycle operations, and `FileRotation` supports size, time, and combined rotation policies. Parent directories are not created, and same-path concurrent loggers are unsupported.
-
-### SilentLogger
-
-`SilentLogger` accepts, validates, and snapshots events without producing output. It is useful as a null object in tests or optional logging configuration.
-
-```dart
-final log = SilentLogger();
-log.info('validated but not written');
-```
-
-## Composition and custom output
-
-`CompositeLogger` fans out to child loggers in order:
-
-```dart
-final log = CompositeLogger([
-  TerminalLogger.singleLine(),
-  FileLogger('logs/app.jsonl'),
-]);
-```
-
-`AsyncLogger` moves delivery off the logging call path through a bounded queue:
-
-```dart
-final log = AsyncLogger(
-  FileLogger('logs/app.jsonl'),
-  capacity: 1024,
-);
-
-log.info('accepted quickly');
-await log.close();
-```
-
-`CallbackLogger` delivers immutable structured `Record` values to application code:
-
-```dart
-final log = CallbackLogger((record) {
-  // Send the record to a custom destination.
+final logfmt = MachineLogger.logfmt(name: 'audit');
+logfmt.warning('login requires review', attrs: {
+  'user_id': 42,
+  'reason': 'new device',
 });
 ```
 
-For deeper customization, extend the controlled-inheritance `Logger` base type and implement `log` and `withAttrs`.
+Warnings and more severe levels go to stderr by default. Pass `stderrThreshold: null` to keep all records on stdout. A non-null `jsonIndent` produces pretty, multiline JSON values rather than JSON Lines.
 
-## Records, levels, and attrs
+## File logging
 
-A `Record` is immutable structured domain data: level, message, timestamp, normalized attrs, optional name, error, stack trace, caller, and isolate identity. It does not carry terminal rendering kind; rendering kind is `TerminalLogger` configuration.
-
-Attrs are string-keyed closed-set values: strings, numbers, booleans, dates, durations, URIs, null, and nested maps or iterables over those values. `null` is an explicit structured value, not removal. Attr precedence is:
-
-```text
-zone attrs < earlier persistent attrs < later withAttrs attrs < call-site attrs
-```
-
-`withAttrs` returns an immutable derived logger while preserving implementation, destination, format, routing, rotation, and delivery configuration.
-
-`Level` values are ordered numerically. `success` shares `info`'s numeric severity but remains a distinct level identity. Custom levels can be emitted through generic `log`:
+`FileLogger` writes complete event frames. It supports JSON, text, logfmt, YAML, TOML, and Mace output, plus optional size- or time-based rotation. Create the parent directory before opening the logger, and close it when finished.
 
 ```dart
-log.log(const Level.custom(2, 'NOTICE'), 'custom severity');
+import 'dart:io';
+import 'package:logsmith/logsmith.dart';
+
+Future<void> main() async {
+  Directory('logs').createSync(recursive: true);
+
+  final log = FileLogger(
+    'logs/app.jsonl',
+    rotation: FileRotation.size(maxBytes: 1024 * 1024, maxFiles: 5),
+    flushOn: Level.error,
+  );
+
+  log.info('import started', attrs: {'job_id': 'job-18'});
+  log.error('import failed', attrs: {'row': 27});
+  await log.flush(); // Wait for a durability boundary.
+  await log.close();
+}
 ```
 
-## Advanced serialization
+The default file format is compact JSON Lines. Other formats are explicit constructors, for example `FileLogger.text('logs/app.log')` or `FileLogger.yaml('logs/events.yaml')`. Calls to `close()` are idempotent; logging after close throws `StateError`.
 
-The primary import intentionally excludes pipeline assembly machinery. Advanced record serialization utilities are available separately:
+## Combining and adapting loggers
 
-```dart
-import 'package:logsmith/serialization.dart';
-
-final serializer = JsonRecordSerializer();
-final frame = serializer.encode(record);
-```
-
-Serializers cover JSON, logfmt, plain text, YAML, TOML, and Mace event frames. They operate on public v2 `Record` values and do not expose handlers, sinks, stream policies, probes, or delivery machinery.
-
-## Themes
-
-The advanced theme system remains public for terminal customization: `Theme`, `Themes`, `ThemePair`, `ThemeVariant`, `BorderTheme`, `Style`, `Color`, and related construction types. Bundled themes include paired dark/light variants, with Catppuccin Mocha and Latte as the default family.
+Use `CompositeLogger` to send the same event to multiple destinations. It forwards to children in order and closes lifecycle-aware children when closed.
 
 ```dart
-final log = TerminalLogger.singleLine(
-  theme: Themes.catppuccinLatte,
-  themeMode: TerminalThemeMode.static,
+final log = CompositeLogger([
+  TerminalLogger.singleLine(name: 'checkout'),
+  FileLogger('logs/checkout.jsonl', name: 'checkout'),
+]);
+
+log.withAttrs({'request_id': 'req-42'}).success(
+  'payment captured',
+  attrs: {'order_id': 'ord-7341'},
 );
+
+await log.close();
 ```
 
-## Examples and verification
+Other adapters cover common needs:
 
-Run the executable API tour from a source checkout:
+```dart
+final quiet = SilentLogger(); // Accept and validate, but write nothing.
+quiet.info('disabled by application configuration');
 
-```sh
-dart run example/logsmith_example.dart
+final async = AsyncLogger(FileLogger('logs/background.jsonl'));
+async.info('accepted into the delivery queue');
+await async.close(); // Drain, then close the inner logger.
+
+final records = <Record>[];
+final callback = CallbackLogger(records.add);
+callback.warning('captured for application-specific handling');
 ```
 
-For focused, runnable examples of every logger implementation, see [`example/README.md`](example/README.md).
+`CallbackLogger` is a simple seam when application code needs the immutable Record. Extend the `Logger` base class only when the behavior itself must change.
 
-Repository checks:
+## Try the examples
+
+The repository includes runnable examples for each logger and adapter. From the repository root:
 
 ```sh
 dart pub get
-dart format --output=none --set-exit-if-changed .
+dart run example/terminal_logger.dart
+dart run example/machine_logger.dart
+dart run example/file_logger.dart
+```
+
+Run the project checks with:
+
+```sh
 dart analyze
 dart test
 ```
 
-Domain work has house rules: read [`AGENTS.md`](AGENTS.md) and [`.devin/agents/domain.md`](.devin/agents/domain.md) first, use the canonical terms from [`GLOSSARY.md`](GLOSSARY.md), and manage local tickets through [`.devin/agents/issue-tracker.md`](.devin/agents/issue-tracker.md). `.scratch/` is a preserved planning and research archive rather than current user guidance.
-
 ## License
 
-BSD 3-Clause. See [`LICENSE`](LICENSE).
+BSD 3-Clause. See [LICENSE](LICENSE).
