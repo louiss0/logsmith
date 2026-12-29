@@ -160,9 +160,18 @@ void main() {
     name: 'sink',
   ).withAttrs({'service': 'test'});
   sinkLogger.warning('routed');
+  final timeSource = ManualTimeSource();
+  final timerLogger = TimerLogger(log, timeSource: timeSource);
+  final TimerHandle timerHandle = timerLogger.startTimer(
+    'load',
+    attrs: {'route': '/orders'},
+  );
+  timerHandle.end(attrs: {'rows': 3});
+  timerLogger.cancelTimer('missing');
   print(
     '${const CustomSerializer().encode(record)}${logger.name}'
-    '$captured${primary.toString()}${errors.toString()}$sinkLogger',
+    '$captured${primary.toString()}${errors.toString()}$sinkLogger'
+    '$timeSource$timerLogger',
   );
 }
 ''');

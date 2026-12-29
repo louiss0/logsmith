@@ -78,6 +78,8 @@ Pass `stderrThreshold: null` to keep every event on stdout. Custom levels compar
 
 All loggers share the same attr rules. Values come from a closed serializable set: strings, numbers, booleans, dates, durations, URIs, null, and nested maps or iterables of those values. Null is an explicit structured value, not removal. Inputs are validated and snapshotted at method boundaries.
 
+Terminal text renders `Duration` values as adaptive compact duration text: integer microseconds below 1 ms (`842µs`), milliseconds below 1 s (`12ms`, `12.5ms`), seconds below 1 min (`1.4s`), and the largest two units for longer durations (`2m 3s`, `1h 4m`). Fractions use at most three decimal places with trailing zeros removed. Records keep typed `Duration` values, and structured or machine formats keep integer microseconds.
+
 Precedence is:
 
 ```text

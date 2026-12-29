@@ -81,6 +81,7 @@ void main() {
       final runtimeControl = File('docs/use-cases/runtime-control.md');
       final platform = File('docs/use-cases/platform.md');
       final sink = File('docs/use-cases/sink.md');
+      final timers = File('docs/use-cases/timers.md');
 
       for (final guide in [
         terminal,
@@ -90,6 +91,7 @@ void main() {
         runtimeControl,
         platform,
         sink,
+        timers,
       ]) {
         expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
       }
@@ -106,6 +108,8 @@ void main() {
         'stderrThreshold',
         'captureCaller',
         'captureIsolate',
+        'adaptive compact duration text',
+        'integer microseconds',
       ]) {
         expect(terminalText, contains(phrase));
       }
@@ -219,6 +223,30 @@ void main() {
       ]) {
         expect(sinkText, contains(phrase));
       }
+
+      final timersText = timers.readAsStringSync();
+      for (final phrase in [
+        'TimerLogger',
+        'TimerHandle',
+        'TimerOperations',
+        'ManualTimeSource',
+        'SystemTimeSource',
+        'logsmith.timer',
+        'timer-1',
+        'StateError',
+        'first terminal outcome wins',
+        'deep-merge',
+        'cannot be overwritten',
+        'level filtering',
+        'adaptive compact text',
+        'integer microseconds',
+        'withAttrs',
+        'delegate timer capability',
+        'no timeout',
+        'close-time cancellation',
+      ]) {
+        expect(timersText, contains(phrase));
+      }
     });
 
     test('README links the migration guide and use-case guides', () {
@@ -229,6 +257,7 @@ void main() {
         'docs/use-cases/machine.md',
         'docs/use-cases/file.md',
         'docs/use-cases/sink.md',
+        'docs/use-cases/timers.md',
         'docs/use-cases/composition-custom.md',
         'docs/use-cases/runtime-control.md',
         'docs/use-cases/platform.md',
@@ -337,6 +366,18 @@ void main() {
           '/// Creates a sink logger writing to [primarySink] and optionally [errorSink].',
           '/// Returns a sink logger carrying additional persistent attrs.',
         ],
+        'lib/src/v2/timers.dart': [
+          '/// A timer-enabled logger adapter.',
+          '/// Creates a timer adapter around [inner].',
+          '/// Returns a derived timer logger sharing this timer family.',
+          '/// Internal capability seam implemented by timer-enabled loggers.',
+          '/// Starts a named timer and emits its `start` lifecycle record.',
+          '/// Handle for one started timer instance.',
+          '/// Named timer operations for timer-capable logger pipelines.',
+        ],
+        'lib/src/duration_format.dart': [
+          '/// Formats [duration] as adaptive compact terminal text.',
+        ],
         'lib/src/v2/machine_schema.dart': ['stable-additive'],
         'lib/logsmith.dart': ['semantic versioning'],
       };
@@ -393,6 +434,7 @@ void main() {
           'example/environment_capture.dart',
           'example/sink_logger.dart',
           'example/manual_time_source.dart',
+          'example/timers.dart',
           'example/runtime_controller.dart',
         ];
         for (final path in examples) {
