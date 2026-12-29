@@ -87,6 +87,21 @@ The callback receives immutable structured `Record` values after shared record c
 
 Use `CallbackLogger` when receiving a `Record` is enough. It is often simpler and safer than implementing a custom logger.
 
+## ControlledLogger and RuntimeController
+
+`ControlledLogger` applies a mutable `RuntimeController` around another logger for runtime minimum-level filtering, disabled delivery, and pause/replay:
+
+```dart
+final controller = RuntimeController();
+final log = ControlledLogger(destination, controller: controller);
+
+controller.minimumLevel = Level.warning;
+controller.pause();
+controller.resume();
+```
+
+With default controller state nothing is suppressed. `withAttrs` shares the same controller and replay state, while independent compositions can use independent controllers. See [Runtime control](runtime-control.md) for pause/replay buffering, lifecycle, counters, hooks, repeat coalescing configuration, and placement around async and composite loggers.
+
 ## Controlled inheritance for custom loggers
 
 `Logger` is an `abstract base class`, so external implementations must themselves be `base`, `final`, or `sealed`. Implement the primitive `log` method and immutable `withAttrs` derivation. Level conveniences such as `info` are extension methods that forward to `log`; do not override them as behavior seams.
@@ -152,4 +167,5 @@ If those semantics are what you need but only the destination is custom, prefer 
 - Choose `CompositeLogger` when one event belongs in multiple destinations.
 - Choose `AsyncLogger` when logging-call latency matters more than immediate delivery.
 - Choose `CallbackLogger` when custom code only needs immutable records.
-- Choose controlled inheritance when behavior itself must differ, such as filtering, batching, enriching, or owning a custom lifecycle.
+- Choose `ControlledLogger` with a `RuntimeController` when minimum level, enabled state, or paused delivery must change at runtime; see [Runtime control](runtime-control.md).
+- Choose controlled inheritance when behavior itself must differ, such as batching, enriching, or owning a custom lifecycle.

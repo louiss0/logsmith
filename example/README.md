@@ -25,6 +25,7 @@ dart run example/terminal_logger.dart
 | `environment_capture.dart` | `PrintCapture` | Scoped environment bridging: converting Dart `print` output into structured records, redirect versus tee, and printing outside the capture region. |
 | `sink_logger.dart` | `SinkLogger` | Explicit primary/error `StringSink` routing in the portable core, compact JSON framing, custom serializer injection, an all-primary null threshold, and derived persistent attrs. |
 | `manual_time_source.dart` | `SystemTimeSource`, `ManualTimeSource` | Injectable monotonic time and cancellable single-shot scheduling: real platform timers in production and deterministic time advancement for timer and repeat-coalescing tests. |
+| `runtime_controller.dart` | `RuntimeController`, `ControlledLogger` | Explicit runtime control: numeric minimum-level filtering, the disabled state, pause with bounded replay and oldest-drop overflow, replay-time controls and timestamps, counters and hooks, and placement around async and composite loggers. |
 
 Run any one of them directly, for example:
 

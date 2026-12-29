@@ -78,6 +78,7 @@ void main() {
       final machine = File('docs/use-cases/machine.md');
       final file = File('docs/use-cases/file.md');
       final composition = File('docs/use-cases/composition-custom.md');
+      final runtimeControl = File('docs/use-cases/runtime-control.md');
       final platform = File('docs/use-cases/platform.md');
       final sink = File('docs/use-cases/sink.md');
 
@@ -86,6 +87,7 @@ void main() {
         machine,
         file,
         composition,
+        runtimeControl,
         platform,
         sink,
       ]) {
@@ -143,11 +145,36 @@ void main() {
         'CompositeLogger',
         'AsyncLogger',
         'CallbackLogger',
+        'ControlledLogger',
+        'RuntimeController',
         'controlled inheritance',
         'drop the oldest',
         'withAttrs',
       ]) {
         expect(compositionText, contains(phrase));
+      }
+
+      final runtimeControlText = runtimeControl.readAsStringSync();
+      for (final phrase in [
+        'RuntimeController',
+        'ControlledLogger',
+        'minimumLevel',
+        'enabled',
+        'pause',
+        'resume',
+        'replayCapacity',
+        'replay-time',
+        'RuntimeControlCounters',
+        'onFiltered',
+        'onReplayDropped',
+        'onReplayed',
+        'onCoalesced',
+        'RepeatCoalescingPolicy',
+        'logsmith.repeat',
+        'withAttrs',
+        'fallback diagnostic',
+      ]) {
+        expect(runtimeControlText, contains(phrase));
       }
 
       final platformText = platform.readAsStringSync();
@@ -193,6 +220,7 @@ void main() {
         'docs/use-cases/file.md',
         'docs/use-cases/sink.md',
         'docs/use-cases/composition-custom.md',
+        'docs/use-cases/runtime-control.md',
         'docs/use-cases/platform.md',
       ]) {
         expect(readme, contains(link));
@@ -284,6 +312,14 @@ void main() {
           '/// Creates a composite over a non-empty list of child [loggers].',
           '/// Flushes every child exposing equivalent lifecycle behavior.',
         ],
+        'lib/src/v2/runtime_control.dart': [
+          '/// Observer hook invoked for one controlled record decision.',
+          '/// Creates an immutable counter snapshot.',
+          '/// Creates an immutable repeat-coalescing policy.',
+          '/// Creates a controller with allow-all defaults.',
+          '/// Creates a controlled wrapper around [inner].',
+          '/// Replays buffered records according to then-current controls, resolves',
+        ],
         'lib/src/v2/sink_logger.dart': [
           '/// Called when sink output fails.',
           '/// Creates a sink logger writing to [primarySink] and optionally [errorSink].',
@@ -345,6 +381,7 @@ void main() {
           'example/environment_capture.dart',
           'example/sink_logger.dart',
           'example/manual_time_source.dart',
+          'example/runtime_controller.dart',
         ];
         for (final path in examples) {
           expect(File(path).existsSync(), isTrue, reason: '$path must exist');
