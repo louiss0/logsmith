@@ -1637,4 +1637,101 @@ void main() {
       expect(_timer(records[1])['id'], 'timer-2');
     });
   });
+  group('operation timers and repeat coalescing', () {
+    test('otherwise identical operations do not coalesce by default', () {
+      final time = ManualTimeSource();
+      final records = <Record>[];
+      final controller = RuntimeController(timeSource: time)
+        ..repeatPolicy = const RepeatCoalescingPolicy(
+          window: Duration(seconds: 10),
+          passThrough: 1,
+        );
+      final log = ControlledLogger(
+        CallbackLogger(records.add, name: 'app'),
+        controller: controller,
+      );
+      final timed = TimerLogger(log, timeSource: time);
+
+      void load() {
+        timed.time('load', (measure) {
+          time.advance(const Duration(milliseconds: 5));
+        }, attrs: {'route': '/orders'});
+      }
+
+      load();
+      load();
+      time.advance(const Duration(seconds: 10));
+
+      expect(controller.counters.coalesced, 0);
+      expect(records.map((record) => record.message), [
+        'operation started: load',
+        'operation completed: load',
+        'operation started: load',
+        'operation completed: load',
+      ]);
+      expect(_timer(records[0])['id'], 'timer-1');
+      expect(_timer(records[2])['id'], 'timer-2');
+    });
+
+    test(
+      'a custom repeat key can intentionally coalesce repeated operations',
+      () {
+        final time = ManualTimeSource();
+        final records = <Record>[];
+        final controller = RuntimeController(timeSource: time)
+          ..repeatPolicy = RepeatCoalescingPolicy(
+            window: const Duration(seconds: 10),
+            passThrough: 2,
+            key: (record) {
+              final logsmith = record.attrs['logsmith'];
+              final timer = logsmith is Map ? logsmith['timer'] : null;
+              if (timer is! Map) return null;
+              // Ignore the per-instance timer identity, phase, outcome, and
+              // duration so repeated operations share one repeat burst.
+              return '${timer['label']}|${record.attrs['route']}';
+            },
+          );
+        final log = ControlledLogger(
+          CallbackLogger(records.add, name: 'app'),
+          controller: controller,
+        );
+        final timed = TimerLogger(log, timeSource: time);
+
+        void load() {
+          timed.time('load', (measure) {
+            time.advance(const Duration(milliseconds: 5));
+          }, attrs: {'route': '/orders'});
+        }
+
+        load();
+        load();
+
+        expect(records.map((record) => record.message), [
+          'operation started: load',
+          'operation completed: load',
+        ]);
+        expect(controller.counters.coalesced, 2);
+
+        time.advance(const Duration(seconds: 10));
+
+        expect(records, hasLength(3));
+        final summary = records.last;
+        expect(summary.level, Level.info);
+        expect(summary.message, 'operation started: load');
+        final logsmith = summary.attrs['logsmith']! as Map;
+        expect(logsmith['timer'], {
+          'id': 'timer-1',
+          'label': 'load',
+          'phase': 'start',
+          'path': ['load'],
+          'depth': 1,
+        });
+        expect(logsmith['repeat'], {
+          'suppressed': 2,
+          'window': const Duration(seconds: 10),
+          'pass_through': 2,
+        });
+      },
+    );
+  });
 }
