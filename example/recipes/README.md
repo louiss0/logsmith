@@ -37,3 +37,10 @@ schema and policy used by the HTTP and Dio recipe families. Recipe packages
 copy it alongside their source; it imports only `package:logsmith/logsmith_core`
 and does not depend on `package:http` or Dio. The `package:http` recipe is
 documented in [`http/README.md`](http/README.md).
+
+The Sentry recipe is documented in [`sentry/README.md`](sentry/README.md). It
+keeps one shared copyable source under `sentry/lib/` and verifies it in floating
+major lanes `sentry: ^9.30.2` (`lanes/v9/`) and `sentry: ^10.10.0`
+(`lanes/v10/`) with controlled fake-sink tests and no network access. It uses
+the same conservative redaction key vocabulary as the shared debug payload
+encoder without copying the encoder itself.
