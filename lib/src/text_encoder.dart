@@ -184,6 +184,114 @@ int _terminalWidth(String text) {
   return (text: out.toString(), truncated: true);
 }
 
+final class _ScopeFacts {
+  const _ScopeFacts({
+    required this.path,
+    required this.depth,
+    this.phase,
+    this.outcome,
+    this.duration,
+  });
+
+  final List<String> path;
+  final int depth;
+  final String? phase;
+  final String? outcome;
+  final Duration? duration;
+}
+
+/// Extracts visual-scope membership from the reserved `logsmith.scope` object.
+///
+/// Returns null for records without well-formed scope membership so ordinary
+/// records keep their exact existing terminal rendering.
+_ScopeFacts? _scopeFactsOf(Map<String, Object?> attrs) {
+  final logsmith = attrs['logsmith'];
+  if (logsmith is! Map) return null;
+  final scope = logsmith['scope'];
+  if (scope is! Map) return null;
+  final rawPath = scope['path'];
+  if (rawPath is! Iterable) return null;
+  final path = <String>[];
+  for (final item in rawPath) {
+    if (item is! String) return null;
+    path.add(item);
+  }
+  if (path.isEmpty) return null;
+  final rawDepth = scope['depth'];
+  final depth = rawDepth is int && rawDepth >= 1 ? rawDepth : path.length;
+  final rawPhase = scope['phase'];
+  final phase = rawPhase == 'begin' || rawPhase == 'end'
+      ? rawPhase as String
+      : null;
+  final rawOutcome = scope['outcome'];
+  final outcome = rawOutcome is String ? rawOutcome : null;
+  final rawDuration = scope['duration'];
+  final duration = rawDuration is Duration ? rawDuration : null;
+  return _ScopeFacts(
+    path: path,
+    depth: depth,
+    phase: phase,
+    outcome: outcome,
+    duration: duration,
+  );
+}
+
+/// Removes the reserved `logsmith.scope` payload from displayed attrs.
+///
+/// Terminal scope presentation carries membership in the breadcrumb, depth
+/// indentation, and lifecycle markers, so repeating `logsmith.scope.*` as
+/// flattened attrs would duplicate the same identity. Other `logsmith.*`
+/// system payloads such as `logsmith.timer` keep their existing rendering.
+Map<String, Object?> _attrsWithoutScope(
+  Map<String, Object?> attrs,
+  bool hasScope,
+) {
+  if (!hasScope) return attrs;
+  final logsmith = attrs['logsmith'];
+  if (logsmith is! Map) return attrs;
+  final remaining = <String, Object?>{
+    for (final entry in logsmith.entries)
+      if (entry.key != 'scope') '${entry.key}': entry.value,
+  };
+  final copy = <String, Object?>{
+    for (final entry in attrs.entries)
+      if (entry.key != 'logsmith') entry.key: entry.value,
+  };
+  if (remaining.isNotEmpty) copy['logsmith'] = remaining;
+  return copy;
+}
+
+String _scopeBreadcrumb(Theme theme, List<String> path) {
+  final separator = theme.connector.fallback(theme.muted).apply(' › ');
+  return path
+      .map(
+        (label) => theme.loggerName.apply(
+          label.replaceAll('\r', r'\r').replaceAll('\n', r'\n'),
+        ),
+      )
+      .join(separator);
+}
+
+String _scopePrefix(Theme theme, _ScopeFacts facts) {
+  final rule = theme.connector.fallback(theme.muted);
+  final crumb = _scopeBreadcrumb(theme, facts.path);
+  if (facts.phase == 'begin') {
+    return '${rule.apply('──')} ${theme.emphasized.apply('begin')} '
+        '$crumb ${rule.apply('──')}';
+  }
+  if (facts.phase == 'end') {
+    final details = <String>[
+      facts.outcome ?? 'unknown',
+      if (facts.duration != null) formatCompactDuration(facts.duration!),
+    ];
+    return '${rule.apply('──')} ${theme.emphasized.apply('end')} $crumb '
+        '${rule.apply('·')} ${theme.muted.apply(details.join(' · '))} '
+        '${rule.apply('──')}';
+  }
+  final brackets = theme.brackets.fallback(theme.muted);
+  return '${brackets.apply('[')}$crumb${brackets.apply(']')}';
+}
+
 /// The terminal renderer. Scalar conversion is shared with structured emitters.
 class TextRecordEncoder {
   TextRecordEncoder({
@@ -247,6 +355,11 @@ class TextRecordEncoder {
     if (clippedMessage.truncated) {
       renderedMessage += theme.ellipsis.fallback(theme.muted).apply('…');
     }
+    final scopeFacts = _scopeFactsOf(record.attrs);
+    if (scopeFacts != null) {
+      renderedMessage = '${_scopePrefix(theme, scopeFacts)} $renderedMessage';
+    }
+    final displayAttrs = _attrsWithoutScope(record.attrs, scopeFacts != null);
     final parts = <String>[renderedMessage];
     final equals = theme.separator.fallback(theme.muted).apply('=');
     String value(Object? v, String key) {
@@ -321,10 +434,10 @@ class TextRecordEncoder {
       }
     }
 
-    if (record.attrs.isNotEmpty) {
+    if (displayAttrs.isNotEmpty) {
       parts.add(theme.connector.fallback(theme.muted).apply('with'));
     }
-    for (final e in record.attrs.entries) {
+    for (final e in displayAttrs.entries) {
       append(e.key, e.value);
     }
     if (record.isolate case final isolate?) {
@@ -365,10 +478,14 @@ class TextRecordEncoder {
           ? ' '
           : '\n${theme.continuation.fallback(theme.muted).apply('  │ ')}',
     );
-    if (record.kind == LoggerKind.boxed) {
-      return renderFrame(record, body, theme: theme, borderTheme: borderTheme);
-    }
-    return '${textHeading(record, theme)} $body';
+    final encoded = record.kind == LoggerKind.boxed
+        ? renderFrame(record, body, theme: theme, borderTheme: borderTheme)
+        : '${textHeading(record, theme)} $body';
+    final indent = scopeFacts == null || scopeFacts.depth <= 1
+        ? ''
+        : '  ' * (scopeFacts.depth - 1);
+    if (indent.isEmpty) return encoded;
+    return encoded.split('\n').map((line) => '$indent$line').join('\n');
   }
 }
 
