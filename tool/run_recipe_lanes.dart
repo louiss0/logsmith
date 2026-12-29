@@ -140,6 +140,25 @@ Future<bool> _runStep(RecipeLane lane, List<String> arguments) async {
 }
 
 Map<String, String> _resolvedVersions(RecipeLane lane) {
+  final lockFile = File('${lane.directory.path}/pubspec.lock');
+  if (lockFile.existsSync()) {
+    final yaml = loadYaml(lockFile.readAsStringSync());
+    if (yaml is YamlMap) {
+      final packages = yaml['packages'];
+      if (packages is YamlMap) {
+        final versions = <String, String>{};
+        for (final name in lane.dependencies.keys) {
+          final entry = packages[name];
+          if (entry is YamlMap) {
+            final version = entry['version'];
+            if (version is String) versions[name] = version;
+          }
+        }
+        if (versions.isNotEmpty) return versions;
+      }
+    }
+  }
+
   final configFile = File(
     '${lane.directory.path}/.dart_tool/package_config.json',
   );
@@ -154,12 +173,26 @@ Map<String, String> _resolvedVersions(RecipeLane lane) {
   for (final package in packages) {
     if (package is! Map<String, Object?>) continue;
     final name = package['name'];
+    if (name is! String || !lane.dependencies.containsKey(name)) continue;
     final version = package['version'];
-    if (name is String &&
-        version is String &&
-        lane.dependencies.containsKey(name)) {
+    if (version is String) {
       versions[name] = version;
+      continue;
+    }
+    final rootUri = package['rootUri'];
+    if (rootUri is String) {
+      final derived = _versionFromRootUri(rootUri);
+      if (derived != null) versions[name] = derived;
     }
   }
   return versions;
+}
+
+String? _versionFromRootUri(String rootUri) {
+  final normalized = rootUri.endsWith('/')
+      ? rootUri.substring(0, rootUri.length - 1)
+      : rootUri;
+  final segment = normalized.split('/').last;
+  final match = RegExp(r'-(\d+\.\d+\.\d+.*)$').firstMatch(segment);
+  return match?.group(1);
 }
