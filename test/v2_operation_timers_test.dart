@@ -1734,4 +1734,76 @@ void main() {
       },
     );
   });
+
+  group('operation timers and structural grouping', () {
+    test('grouped loggers keep operation timer payload top-level', () {
+      final records = <Record>[];
+      final time = ManualTimeSource();
+      final timed = TimerLogger(CallbackLogger(records.add), timeSource: time);
+      final grouped = timed.withGroup('db').withAttrs({'pool': 'primary'});
+
+      grouped.time('query', (parent) {
+        time.advance(const Duration(milliseconds: 3));
+        final child = parent.startOperation('fetch', attrs: {'rows': 2});
+        time.advance(const Duration(milliseconds: 2));
+        child.end();
+      }, attrs: {'sql': 'select 1'});
+
+      expect(records, hasLength(4));
+      expect(records[0].attrs, {
+        'db': {'pool': 'primary', 'sql': 'select 1'},
+        'logsmith': {
+          'timer': {
+            'id': 'timer-1',
+            'label': 'query',
+            'phase': 'start',
+            'path': ['query'],
+            'depth': 1,
+          },
+        },
+      });
+      expect(records[1].attrs, {
+        'db': {'pool': 'primary', 'rows': 2},
+        'logsmith': {
+          'timer': {
+            'id': 'timer-2',
+            'label': 'fetch',
+            'phase': 'start',
+            'parent_id': 'timer-1',
+            'path': ['query', 'fetch'],
+            'depth': 2,
+          },
+        },
+      });
+      expect(records[2].attrs, {
+        'db': {'pool': 'primary', 'rows': 2},
+        'logsmith': {
+          'timer': {
+            'id': 'timer-2',
+            'label': 'fetch',
+            'phase': 'end',
+            'parent_id': 'timer-1',
+            'path': ['query', 'fetch'],
+            'depth': 2,
+            'outcome': 'success',
+            'duration': const Duration(milliseconds: 2),
+          },
+        },
+      });
+      expect(records[3].attrs, {
+        'db': {'pool': 'primary', 'sql': 'select 1'},
+        'logsmith': {
+          'timer': {
+            'id': 'timer-1',
+            'label': 'query',
+            'phase': 'end',
+            'path': ['query'],
+            'depth': 1,
+            'outcome': 'success',
+            'duration': const Duration(milliseconds: 5),
+          },
+        },
+      });
+    });
+  });
 }
