@@ -46,11 +46,20 @@ const _reservedLogsmithKey = 'logsmith';
 /// records carry the grouped logger's attrs under its namespace path, and the
 /// `logsmith.timer` payload stays top-level. Pipelines without timer
 /// capability still throw a documented [StateError] for timer operations.
-final class GroupedLogger extends Logger implements TimerCapability {
+final class GroupedLogger extends Logger
+    implements TimerCapability, GroupedLoggerCapability {
   GroupedLogger._(this._inner, this._path, {super.name});
 
   final Logger _inner;
   final List<String> _path;
+
+  /// Internal: the wrapped logger beneath this namespace path.
+  @override
+  Logger get groupedInner => _inner;
+
+  /// Internal: the ordered namespace path of this grouped logger.
+  @override
+  List<String> get groupedPath => _path;
 
   /// Returns a deeper grouped logger that composes [label] after this path.
   ///
@@ -126,6 +135,32 @@ final class GroupedLogger extends Logger implements TimerCapability {
     final inner = timerBindingOf(_inner);
     return inner == null ? null : TimerBinding(inner.family, this);
   }
+}
+
+/// Internal capability exposing a grouped logger's wrapped logger and path.
+///
+/// This is deliberately not part of the public `logsmith_core.dart` export
+/// surface. Scope derivation uses it to preserve grouped attrs when a nested
+/// scope is created through a grouped wrapper around a scope logger.
+abstract interface class GroupedLoggerCapability {
+  /// The logger wrapped by this grouped logger.
+  Logger get groupedInner;
+
+  /// The ordered namespace path of this grouped logger.
+  List<String> get groupedPath;
+}
+
+/// Internal helper that reconstructs a grouped logger for scope derivation.
+///
+/// This is deliberately not part of the public `logsmith_core.dart` export
+/// surface.
+Logger groupedLoggerFor(Logger inner, List<String> path) {
+  if (path.isEmpty) return inner;
+  return GroupedLogger._(
+    inner,
+    List<String>.unmodifiable(path),
+    name: inner.name,
+  );
 }
 
 /// Structural attr grouping operations for every [Logger].
