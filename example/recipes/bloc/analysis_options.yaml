@@ -1,0 +1,7 @@
+# This recipe package is a separate pub package with its own dependency lane.
+# Enable the standard recommended lint set so recipe code gets the same lint
+# coverage as the rest of the repository. The root analyzer still excludes
+# recipe packages and analyzes them through tool/run_recipe_lanes.dart.
+include: package:lints/recommended.yaml
+
+analyzer: {}

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:bloc/bloc.dart';
-import 'package:logsmith/logsmith_core.dart';
 import 'package:logsmith_recipe_bloc/logsmith_bloc_observer.dart';
 import 'package:test/test.dart';
 

@@ -62,8 +62,8 @@ final class DioHttpOperationControl {
     required this.timeoutType,
     required this.cancellationType,
     required this.startedAt,
-    required _DioRequestSnapshot? snapshot,
-  }) : _snapshot = snapshot;
+    required this._snapshot,
+  });
 
   /// Opaque operation ID. Caller-supplied IDs win over generated IDs.
   final String? operationId;

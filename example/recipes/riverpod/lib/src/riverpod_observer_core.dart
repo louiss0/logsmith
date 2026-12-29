@@ -13,26 +13,21 @@ import '../riverpod_recipe_support.dart';
 /// into Riverpod.
 final class RiverpodObserverCore {
   RiverpodObserverCore({
-    required Logger logger,
-    RiverpodCategoryMask categories = const RiverpodCategoryMask.all(),
-    RiverpodLogFilter? filter,
+    required this._logger,
+    this._categories = const RiverpodCategoryMask.all(),
+    this._filter,
     RiverpodIdGenerator? containerIdGenerator,
     RiverpodIdGenerator? providerIdGenerator,
-    RiverpodErrorReporter? onError,
+    this._onError,
     bool debug = false,
     DebugPayloadEncoder? encoder,
-    RiverpodErrorMessageSanitizer? errorMessageSanitizer,
-  }) : _logger = logger,
-       _categories = categories,
-       _filter = filter,
-       _containerIdGenerator =
+    this._errorMessageSanitizer,
+  }) : _containerIdGenerator =
            containerIdGenerator ?? defaultRiverpodContainerIdGenerator,
        _providerIdGenerator =
            providerIdGenerator ?? defaultRiverpodProviderIdGenerator,
-       _onError = onError,
        _debug = debug,
-       _encoder = debug ? (encoder ?? const DebugPayloadEncoder()) : null,
-       _errorMessageSanitizer = errorMessageSanitizer;
+       _encoder = debug ? (encoder ?? const DebugPayloadEncoder()) : null;
 
   final Logger _logger;
   final RiverpodCategoryMask _categories;

@@ -480,8 +480,8 @@ void main() {
 
 const String emitterMessage = 'http request';
 
-const Object? Function()? _previewValue = _preview;
-const Object? Function()? _messagePreviewValue = _messagePreview;
+const Object? Function() _previewValue = _preview;
+const Object? Function() _messagePreviewValue = _messagePreview;
 
 Object? _preview() => <String, Object?>{'password': 'hunter2', 'note': 'hello'};
 

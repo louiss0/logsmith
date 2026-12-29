@@ -111,7 +111,7 @@ void main() {
         DebugCounter.new,
         name: 'counter',
       );
-      final subscription = container.listen(provider, (_, __) {});
+      final subscription = container.listen(provider, (_, _) {});
       container.read(provider.notifier).set(5);
 
       final update = recording.whereKind('provider_update').single;
@@ -168,7 +168,7 @@ void main() {
         name: 'asyncData',
       );
 
-      final subscription = container.listen(futureProvider, (_, __) {});
+      final subscription = container.listen(futureProvider, (_, _) {});
       await container.pump();
 
       final addAttrs = _riverpod(recording.whereKind('provider_add').single);
@@ -201,8 +201,8 @@ void main() {
 
         final subscription = container.listen(
           futureProvider,
-          (_, __) {},
-          onError: (_, __) {},
+          (_, _) {},
+          onError: (_, _) {},
         );
         await container.pump();
 
@@ -260,8 +260,8 @@ void main() {
 
         final subscription = container.listen(
           futureProvider,
-          (_, __) {},
-          onError: (_, __) {},
+          (_, _) {},
+          onError: (_, _) {},
         );
         await container.pump();
 
@@ -428,8 +428,8 @@ void main() {
 
       final subscription = container.listen(
         futureProvider,
-        (_, __) {},
-        onError: (_, __) {},
+        (_, _) {},
+        onError: (_, _) {},
       );
       await container.pump();
 

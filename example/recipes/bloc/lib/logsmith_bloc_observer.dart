@@ -631,9 +631,9 @@ final class LogsmithBlocObserver extends BlocObserver {
   }) => <String, Object?>{
     'kind': observation.kind.attrValue,
     'bloc_type': observation.blocType,
-    if (blocId != null) 'bloc_id': blocId,
-    if (observation.event != null) 'event_type': observation.eventType,
-    if (eventObjectId != null) 'event_object_id': eventObjectId,
+    'bloc_id': ?blocId,
+    'event_type': ?observation.eventType,
+    'event_object_id': ?eventObjectId,
     if (observation.kind == BlocObservationKind.create)
       'initial_state_type': observation.initialState.runtimeType.toString(),
     if (observation.kind == BlocObservationKind.transition ||

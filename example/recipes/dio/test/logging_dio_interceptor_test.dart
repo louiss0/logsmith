@@ -1432,8 +1432,8 @@ void main() {
     test('never alters traffic besides reserved extra state', () async {
       final records = <Record>[];
       final payload = <String, Object?>{'name': 'widget'};
-      final sendProgress = (int count, int total) {};
-      final receiveProgress = (int count, int total) {};
+      void sendProgress(int count, int total) {}
+      void receiveProgress(int count, int total) {}
       final adapter = FakeHttpClientAdapter((
         options,
         stream,
@@ -1479,8 +1479,8 @@ void main() {
 
     test('does not replace progress callbacks', () async {
       final records = <Record>[];
-      final sendProgress = (int count, int total) {};
-      final receiveProgress = (int count, int total) {};
+      void sendProgress(int count, int total) {}
+      void receiveProgress(int count, int total) {}
       final adapter = FakeHttpClientAdapter((
         options,
         stream,

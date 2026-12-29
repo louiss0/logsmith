@@ -556,12 +556,10 @@ final class _ObservedUrlStreamedResponse extends http.StreamedResponse
 final class _ObservedByteStream extends Stream<List<int>> {
   _ObservedByteStream(
     this._source, {
-    required void Function() onDone,
-    required void Function(Object error, StackTrace stackTrace) onError,
-    required void Function() onCancel,
-  }) : _onDone = onDone,
-       _onError = onError,
-       _onCancel = onCancel;
+    required this._onDone,
+    required this._onError,
+    required this._onCancel,
+  });
 
   final Stream<List<int>> _source;
   final void Function() _onDone;
@@ -589,20 +587,14 @@ final class _ObservedByteStream extends Stream<List<int>> {
 final class _ObservedSubscription<T> implements StreamSubscription<T> {
   _ObservedSubscription(
     Stream<T> source, {
-    void Function(T event)? onData,
-    Function? onError,
-    void Function()? onDone,
+    this._onData,
+    this._onError,
+    this._onDone,
     bool? cancelOnError,
-    required void Function() onTerminalDone,
-    required void Function(Object error, StackTrace stackTrace) onTerminalError,
-    required void Function() onTerminalCancel,
-  }) : _onData = onData,
-       _onError = onError,
-       _onDone = onDone,
-       _onTerminalDone = onTerminalDone,
-       _onTerminalError = onTerminalError,
-       _onTerminalCancel = onTerminalCancel,
-       _zone = Zone.current {
+    required this._onTerminalDone,
+    required this._onTerminalError,
+    required this._onTerminalCancel,
+  }) : _zone = Zone.current {
     _subscription = source.listen(
       _handleData,
       onError: _handleError,

@@ -100,7 +100,7 @@ void main() {
         );
 
         expect(container.read(valueProvider), 1);
-        final subscription = container.listen(counterProvider, (_, __) {});
+        final subscription = container.listen(counterProvider, (_, _) {});
         container.read(counterProvider.notifier).increment();
         expect(() => container.read(failingProvider), throwsA(anything));
 
@@ -163,7 +163,7 @@ void main() {
       final recording = _Recording();
       final container = recording.createContainer();
       final autoProvider = Provider.autoDispose<int>((ref) => 1, name: 'auto');
-      final subscription = container.listen(autoProvider, (_, __) {});
+      final subscription = container.listen(autoProvider, (_, _) {});
       subscription.close();
       await container.pump();
 
@@ -218,7 +218,7 @@ void main() {
           name: 'future',
         );
 
-        final subscription = container.listen(futureProvider, (_, __) {});
+        final subscription = container.listen(futureProvider, (_, _) {});
         await container.pump();
 
         final adds = recording.whereKind('provider_add');
@@ -257,8 +257,8 @@ void main() {
 
       final subscription = container.listen(
         futureProvider,
-        (_, __) {},
-        onError: (_, __) {},
+        (_, _) {},
+        onError: (_, _) {},
       );
       await container.pump();
 
@@ -409,7 +409,7 @@ void main() {
           (ref) => 1,
           name: 'auto',
         );
-        final subscription = container.listen(autoProvider, (_, __) {});
+        final subscription = container.listen(autoProvider, (_, _) {});
         subscription.close();
         await container.pump();
         expect(container.read(autoProvider), 1);
@@ -456,7 +456,7 @@ void main() {
         SuppressedNotifier.new,
         name: 'suppressed',
       );
-      final subscription = container.listen(provider, (_, __) {});
+      final subscription = container.listen(provider, (_, _) {});
       expect(recording.whereKind('provider_update'), isEmpty);
 
       container.read(provider.notifier).set(1);
@@ -473,7 +473,7 @@ void main() {
         Counter.new,
         name: 'counter',
       );
-      final subscription = container.listen(provider, (_, __) {});
+      final subscription = container.listen(provider, (_, _) {});
       container.read(provider.notifier).setSame();
       expect(recording.whereKind('provider_update'), isEmpty);
 
@@ -490,7 +490,7 @@ void main() {
           MutableStateNotifier.new,
           name: 'mutable',
         );
-        final subscription = container.listen(provider, (_, __) {});
+        final subscription = container.listen(provider, (_, _) {});
         container.read(provider.notifier).addValue(1);
 
         final updates = recording.whereKind('provider_update');
@@ -518,7 +518,7 @@ void main() {
         Counter.new,
         name: 'counter',
       );
-      final subscription = container.listen(provider, (_, __) {});
+      final subscription = container.listen(provider, (_, _) {});
       container.read(provider.notifier).increment();
       container.dispose();
 
