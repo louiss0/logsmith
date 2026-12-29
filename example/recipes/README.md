@@ -44,3 +44,6 @@ Implemented recipe families:
   recipe (normal and debug variants) verified against `bloc: 9.2.2`.
 - [`http/`](http/README.md) — passive `package:http` client composition recipe
   (normal and debug variants) verified against `http: 1.7.0`.
+- [`riverpod/`](riverpod/README.md) — application-owned pure-Dart
+  `ProviderObserver` recipe (normal, debug, and experimental mutation variants)
+  verified against `riverpod: 3.5.0`.
