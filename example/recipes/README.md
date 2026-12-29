@@ -36,12 +36,15 @@ and tested from the root test suite at
 schema and policy used by the HTTP and Dio recipe families. Recipe packages
 copy it alongside their source; it imports only `package:logsmith/logsmith_core`
 and does not depend on `package:http` or Dio. The `package:http` recipe is
-documented in [`http/README.md`](http/README.md).
+documented in [`http/README.md`](http/README.md) and the Dio recipe is
+documented in [`dio/README.md`](dio/README.md).
 
 Implemented recipe families:
 
 - [`bloc/`](bloc/README.md) — application-owned pure-Dart `BlocObserver`
   recipe (normal and debug variants) verified against `bloc: 9.2.2`.
+- [`dio/`](dio/README.md) — passive ordinary Dio `Interceptor` recipe (normal
+  and debug variants) verified against `dio: 5.11.1`.
 - [`http/`](http/README.md) — passive `package:http` client composition recipe
   (normal and debug variants) verified against `http: 1.7.0`.
 - [`riverpod/`](riverpod/README.md) — application-owned pure-Dart

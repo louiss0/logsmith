@@ -65,7 +65,7 @@ Recipe packages are added under one directory per family:
 | Family | Dependency lane | Recipe package |
 | --- | --- | --- |
 | HTTP client (`package:http`) | exact `http: 1.7.0` | [`recipes/http/`](recipes/http/README.md) |
-| Dio | exact `dio: 5.11.1` | `recipes/dio/` |
+| Dio | exact `dio: 5.11.1` | [`recipes/dio/`](recipes/dio/README.md) |
 | Bloc | exact `bloc: 9.2.2` | `recipes/bloc/` |
 | Riverpod | exact `riverpod: 3.5.0` | [`recipes/riverpod/`](recipes/riverpod/README.md) |
 | Sentry | floating major lanes `sentry: ^9.30.2` and `sentry: ^10.10.0` | [`recipes/sentry/`](recipes/sentry/README.md) with `lanes/v9/` and `lanes/v10/` |
@@ -165,9 +165,8 @@ client.close();
 
 The shared policy lives in
 [`recipes/shared/http_recipe_support.dart`](recipes/shared/http_recipe_support.dart)
-and is copied into the recipe package (and later the Dio recipe package); it is
-not exported from `package:logsmith`. Both variants implement the shared
-policy:
+and is copied into both the HTTP and Dio recipe packages; it is not exported
+from `package:logsmith`. Both variants implement the shared policy:
 
 - Nested `http` attrs use stable snake_case keys: top-level `client`,
   `operation_id`, `attempt_id`, `attempt`, `method`, `scheme`, `host`, `port`,
@@ -296,6 +295,103 @@ Run the Riverpod recipe tests from its directory or through the lane runner:
 
 ```sh
 cd example/recipes/riverpod
+dart pub get
+dart analyze
+dart test
+```
+
+### Dio recipe (`dio: 5.11.1`)
+
+[`recipes/dio/`](recipes/dio/README.md) is the compile-checked Dio recipe
+package, tested against exact `dio: 5.11.1`. It contains two distinct
+documented variants that share one passive ordinary `Interceptor` and the same
+nested `http` schema and policy as the HTTP recipe:
+
+| Variant | Class | Records |
+| --- | --- | --- |
+| Normal | `LoggingDioInterceptor` | Metadata-only compact terminal operation summaries. |
+| Debug | `DebugLoggingDioInterceptor` | Same metadata plus bounded/redacted previews of already materialized simple request and response data and caller-sanitized error message previews. |
+
+The interceptor is ordinary and concurrent, not a queued interceptor or a
+traffic wrapper. `onRequest` captures state but emits no start record; the
+terminal response or error hook emits one compact summary and calls
+`handler.next(originalObject)` exactly once. It never alters network behavior,
+headers, bodies, options, or progress callbacks; the only deliberate metadata
+mutation is its reserved namespaced `RequestOptions.extra` control object under
+`dioHttpExtraKey`. It never consumes streams, `FormData`, multipart data, or
+live `ResponseBody` objects.
+
+```dart
+import 'package:dio/dio.dart';
+import 'package:logsmith/logsmith.dart';
+import 'package:logsmith_recipe_dio/logsmith_recipe_dio.dart';
+
+final log = TerminalLogger.singleLine(name: 'dio');
+final dio = Dio();
+dio.interceptors.addAll([
+  AuthInterceptor(), // mutation/auth interceptors run first
+  LoggingDioInterceptor(logger: log, clientName: 'orders-api'),
+  RetryInterceptor(dio), // retry/recovery interceptors run after
+]);
+final response = await dio.getUri(Uri.parse('https://api.example.com/items'));
+```
+
+Canonical placement is after mutation/auth interceptors and before
+retry/recovery interceptors. The recipe logs effective pre-recovery HTTP
+traffic and network outcomes; a recovery interceptor after it can turn an
+error into an application success, so the recipe cannot represent both
+pre-recovery traffic and post-recovery application results. No placement
+captures both meanings perfectly.
+
+Shared HTTP policy details that apply to Dio:
+
+- Records use `client: 'dio'` and the nested `http` schema with status-first
+  outcomes: a completed status below 400 is `success`, 4xx is `client_status`,
+  5xx is `server_status`, whether delivered as a response or `badResponse`;
+  custom `validateStatus` does not change classification. Without a completed
+  status, typed Dio timeout types map to `timeout`, cancel to `cancelled`,
+  connection/certificate failures to `transport_error`, and otherwise
+  `unknown`. Exception messages are never parsed. Severity maps success to
+  `info`, client status and cancelled to `warning`, and server status,
+  transport error, timeout, and unknown to `error`.
+- Correlation uses the reserved namespaced `RequestOptions.extra` control
+  object under `dioHttpExtraKey`, carrying the operation ID and opaque
+  monotonic start state. Caller-supplied operation IDs win; generated IDs are
+  opaque best-effort process-local values with an injectable generator.
+  Copying or reusing options shares control state, and `copyWith` normally
+  propagates it to terminal hooks. Retry attempts are never inferred; explicit
+  attempt, attempt ID, and retry delay metadata appear only when supplied
+  through the control object. Arbitrary `extra` keys are never logged.
+- `duration_ms` measures passive `onRequest` observation to the terminal
+  response or error hook using the shared `TimeSource`. `headers_ms` and
+  `body_ms` are absent because Dio interceptors do not expose those phases
+  portably. For `ResponseType.stream`, duration ends when the response object
+  reaches the interceptor, not when the application consumes the body.
+- Cancellation before request creation skips interceptors and produces no
+  record. Cancellation after pipeline start is typed Dio evidence when it
+  reaches the error hook. Redirects are initial/final metadata only from
+  visible redirect records; per-hop logging is not promised. Progress logging
+  is a non-goal and progress callbacks are not wrapped.
+- Normal records are metadata-only: body presence/type and safe declared
+  content metadata, no bodies, raw headers, query values, user-info, arbitrary
+  `extra`, raw exception messages, or raw cancellation reasons. The debug
+  variant previews only already materialized simple data through the shared
+  conservative `DebugPayloadEncoder` (bounded and recursively redacted) and
+  includes `message_preview` only through a caller-supplied sanitizer.
+- Filtering is a synchronous `HttpLogFacts` predicate evaluated before
+  serialization or preview work and defaults to allow-all. Filtering,
+  ID/metadata/timing, preview, sanitization, serialization, and logging
+  failures are contained and reported through the optional `onError` hook;
+  they never alter the network operation or mask the original result or error.
+  Unsafe data fails closed: optional debug detail may drop while safe metadata
+  is still emitted, core schema failure suppresses the record, and pipeline
+  continuation remains exactly once.
+
+Recipe tests use controlled in-process fake `HttpClientAdapter`
+implementations and make no external network calls:
+
+```sh
+cd example/recipes/dio
 dart pub get
 dart analyze
 dart test
