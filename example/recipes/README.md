@@ -36,4 +36,5 @@ and tested from the root test suite at
 schema and policy used by the HTTP and Dio recipe families. Recipe packages
 copy it alongside their source; it imports only `package:logsmith/logsmith_core`
 and does not depend on `package:http` or Dio. The `package:http` recipe is
-documented in [`http/README.md`](http/README.md).
+documented in [`http/README.md`](http/README.md). The Riverpod recipe is
+documented in [`riverpod/README.md`](riverpod/README.md).
