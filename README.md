@@ -16,6 +16,7 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md)
 - [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md)
 - [Structural attr grouping](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/grouping.md)
+- [Visual scopes](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/scopes.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
 - [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md)
 - [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md)
@@ -32,7 +33,7 @@ A logger turns a call into a structured **Record** containing a level, message, 
 
 logsmith exposes separate entrypoints for platform-independent logging and native destinations:
 
-- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `TimerLogger` with named timer operations and `TimeSource` implementations, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
+- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `TimerLogger` with named timer operations and `TimeSource` implementations, `ScopeLogger` with visual scope operations, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
 - `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, and terminal themes and capability types. Existing native applications keep this import unchanged.
 - `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
 
@@ -216,6 +217,30 @@ void main() {
 ```
 
 Structured formats preserve the nesting; text and logfmt keep their dotted-key flattening. The `logsmith` namespace is reserved for system structure such as `logsmith.timer`, so grouping never nests or overwrites top-level `logsmith` payloads. See [Structural attr grouping](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/grouping.md).
+
+## Visual scopes
+
+Visual scopes represent named operational lifetimes through explicit `ScopeLogger` objects. Records carry stable membership identity under `logsmith.scope` (`id`, `parent_id`, `path`, `depth`), lifecycle records add `phase`, `outcome`, and typed `duration`, and terminal output renders breadcrumbs, depth indentation, and explicit begin/end markers without false tree-contiguity connectors.
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final log = CallbackLogger((record) {
+    // record.attrs carries logsmith.scope identity and lifecycle facts.
+  }, name: 'checkout');
+
+  final scope = log.startScope('checkout', attrs: {'order_id': 'ord-1'});
+  scope.info('payment started');
+  scope.end(attrs: {'rows': 3});
+
+  log.scope('import', (scope) {
+    scope.info('reading rows');
+  });
+}
+```
+
+Scopes are explicit: there is no hidden zone or global propagation, logging through the parent logger does not join a child scope, and nested scopes created from a `ScopeLogger` carry `parent_id`, ordered `path`, and one-based `depth`. Manual scopes end only through explicit `end` or `cancel` with first-terminal-wins behavior; lexical `scope`/`scopeAsync` forms end in finally-like boundaries, record failures with error/stack metadata, and rethrow or complete unchanged. There is no timeout, hidden close, garbage-collection finalization, or cancellation of application work. When the pipeline is timer-capable, scopes delegate timer operations and share the timer family's time source. See [Visual scopes](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/scopes.md).
 
 ## Combining and adapting loggers
 

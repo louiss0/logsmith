@@ -83,6 +83,7 @@ void main() {
       final sink = File('docs/use-cases/sink.md');
       final timers = File('docs/use-cases/timers.md');
       final grouping = File('docs/use-cases/grouping.md');
+      final scopes = File('docs/use-cases/scopes.md');
 
       for (final guide in [
         terminal,
@@ -94,6 +95,7 @@ void main() {
         sink,
         timers,
         grouping,
+        scopes,
       ]) {
         expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
       }
@@ -278,6 +280,40 @@ void main() {
       ]) {
         expect(groupingText, contains(phrase));
       }
+
+      final scopesText = scopes.readAsStringSync();
+      for (final phrase in [
+        'ScopeLogger',
+        'VisualScopeOperations',
+        'startScope',
+        'scopeAsync',
+        'withAttrs',
+        'no hidden zone',
+        'parent_id',
+        'path',
+        'depth',
+        'begin',
+        'end',
+        'outcome',
+        'duration',
+        'success',
+        'failure',
+        'cancelled',
+        'logsmith.scope',
+        'scope-1',
+        'cannot overwrite',
+        'breadcrumb',
+        'depth indentation',
+        'false tree-contiguity connectors',
+        'first terminal outcome wins',
+        'no timeout',
+        'garbage-collection finalization',
+        'StateError',
+        'timer capability',
+        'ManualTimeSource',
+      ]) {
+        expect(scopesText, contains(phrase));
+      }
     });
 
     test('README links the migration guide and use-case guides', () {
@@ -290,6 +326,7 @@ void main() {
         'docs/use-cases/sink.md',
         'docs/use-cases/timers.md',
         'docs/use-cases/grouping.md',
+        'docs/use-cases/scopes.md',
         'docs/use-cases/composition-custom.md',
         'docs/use-cases/runtime-control.md',
         'docs/use-cases/platform.md',
@@ -423,6 +460,13 @@ void main() {
           '/// Returns a derived logger that nests future attrs under [label].',
           '/// Nests one attrs object under [label] without affecting future attrs.',
         ],
+        'lib/src/v2/scopes.dart': [
+          '/// A logger-like object associated with one visual scope.',
+          '/// Visual scope operations for every [Logger].',
+          '/// Starts a manual visual scope and emits its `begin` lifecycle record.',
+          '/// Runs [body] inside a lexical visual scope.',
+          '/// Runs [body] inside a lexical asynchronous visual scope.',
+        ],
         'lib/src/duration_format.dart': [
           '/// Formats [duration] as adaptive compact terminal text.',
         ],
@@ -484,6 +528,7 @@ void main() {
           'example/manual_time_source.dart',
           'example/timers.dart',
           'example/structural_groups.dart',
+          'example/visual_scopes.dart',
           'example/runtime_controller.dart',
         ];
         for (final path in examples) {
