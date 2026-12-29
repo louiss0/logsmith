@@ -7,7 +7,7 @@ logsmith separates its platform-independent logging core from native-oriented de
 | Import | Scope | Contents |
 | --- | --- | --- |
 | `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, `SinkLogger`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
-| `package:logsmith/logsmith.dart` | Native superset | The portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, terminal themes, and terminal capability types. |
+| `package:logsmith/logsmith.dart` | Native superset | The portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, terminal themes, and terminal capability types. |
 | `package:logsmith/serialization.dart` | Portable serialization | Concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace), `FileTextLayout`, `LogfmtNewlineMode`, and `machineRecordToValueTree`. |
 
 Native applications can keep importing `package:logsmith/logsmith.dart`; existing native usage keeps its behavior. Applications that only need the event model and composition import `package:logsmith/logsmith_core.dart` instead. Concrete serializers stay in `package:logsmith/serialization.dart`; the portable core exposes only the abstract `RecordSerializer` seam so portable output can accept caller-supplied serializers without importing concrete implementations.
@@ -48,6 +48,12 @@ Platform-dependent behavior is confined to same-API leaf implementations selecte
 ### Print capture
 
 `PrintCapture` is portable. Its scoped zone print hook uses `dart:async` only and never claims browser console interception; it captures Dart `print` output in the installed dynamic region and converts each print call into one record. See [Environment capture](environment-capture.md) for record mapping, redirect/tee behavior, nesting, recursion protection, and failure containment.
+
+### Native stdio and combined capture
+
+`StdioCapture` and `EnvironmentCapture` are native-only environment bridges exported only from `package:logsmith/logsmith.dart`; they are not exported from the portable core. `StdioCapture` installs zoned `dart:io` `IOOverrides` for `stdout` and `stderr`, and `EnvironmentCapture` composes that with the portable print zone hook in one scoped dynamic region with a shared recursion guard. Neither intercepts `stdin`, files, sockets, process exit, other `IOOverrides` planes, or embedder-native writes. See [Environment capture](environment-capture.md) for chunk conversion, incremental decoding, fake stream behavior, split construction, per-isolate installation, nesting, and failure containment.
+
+The dependency-boundary test keeps the native stdio capture module out of the web-selected portable-core import graph and checks that `logsmith_core.dart` does not export `StdioCapture` or `EnvironmentCapture`.
 
 ### Adapter fallback diagnostics
 
