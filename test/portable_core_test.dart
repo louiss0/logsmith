@@ -38,6 +38,26 @@ void main() {
     );
 
     test(
+      'exposes SinkLogger with portable sinks, routing, and serializer seam',
+      () {
+        final primary = StringBuffer();
+        final errors = StringBuffer();
+        final log = SinkLogger(
+          primary,
+          errorSink: errors,
+          serializer: const _LineSerializer(),
+          name: 'portable',
+        );
+
+        log.info('accepted', attrs: {'ok': true});
+        log.warning('routed');
+
+        expect(primary.toString(), 'INFO accepted\n');
+        expect(errors.toString(), 'WARN routed\n');
+      },
+    );
+
+    test(
       'exposes portable levels, custom levels, and isolate identity data',
       () {
         const custom = Level.custom(2, 'NOTICE');
@@ -53,6 +73,37 @@ void main() {
         );
         expect(identity.displayName, 'main#7');
         expect(identity.vmId, 'isolates/7');
+      },
+    );
+
+    test(
+      'deeply merges colliding nested maps across derived and call-site attrs',
+      () {
+        final records = <Record>[];
+        final log = CallbackLogger(records.add)
+            .withAttrs({
+              'db': {'host': 'db.internal', 'port': 5432},
+            })
+            .withAttrs({
+              'db': {
+                'pool': {'max': 8},
+              },
+            });
+
+        log.info(
+          'query',
+          attrs: {
+            'db': {'port': 6000},
+          },
+        );
+
+        expect(records.single.attrs, {
+          'db': {
+            'host': 'db.internal',
+            'port': 6000,
+            'pool': {'max': 8},
+          },
+        });
       },
     );
 
@@ -84,12 +135,35 @@ void main() {
   );
   final AsyncErrorHandler asyncHandler = (error, stackTrace) {};
   final CallbackErrorHandler callbackHandler = (error, stackTrace) {};
+  final CaptureErrorHandler captureHandler = (error, stackTrace) {};
+  final SinkErrorHandler sinkHandler = (error, stackTrace) {};
   final logger = CompositeLogger([
     CallbackLogger((record) {}, onError: callbackHandler),
     AsyncLogger(log, capacity: 2, onError: asyncHandler),
   ]);
+  final captured = PrintCapture.run(
+    logger,
+    () => 'captured',
+    severity: Level.debug,
+    tee: true,
+    onError: captureHandler,
+  );
   logger.warning('warn');
-  print('${const CustomSerializer().encode(record)}${logger.name}');
+  final primary = StringBuffer();
+  final errors = StringBuffer();
+  final sinkLogger = SinkLogger(
+    primary,
+    errorSink: errors,
+    errorThreshold: Level.warning,
+    serializer: const CustomSerializer(),
+    onError: sinkHandler,
+    name: 'sink',
+  ).withAttrs({'service': 'test'});
+  sinkLogger.warning('routed');
+  print(
+    '${const CustomSerializer().encode(record)}${logger.name}'
+    '$captured${primary.toString()}${errors.toString()}$sinkLogger',
+  );
 }
 ''');
 

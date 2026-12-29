@@ -13,8 +13,10 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Terminal logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/terminal.md)
 - [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
+- [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
 - [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md)
+- [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md)
 - [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md)
 - [Migration from v1 to v2](https://github.com/louiss0/logsmith/blob/main/docs/migration-v1-to-v2.md)
 
@@ -28,7 +30,7 @@ A logger turns a call into a structured **Record** containing a level, message, 
 
 logsmith exposes separate entrypoints for platform-independent logging and native destinations:
 
-- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
+- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
 - `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, and terminal themes and capability types. Existing native applications keep this import unchanged.
 - `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
 
@@ -128,6 +130,25 @@ Future<void> main() async {
 ```
 
 The default file format is compact JSON Lines. Other formats are explicit constructors, for example `FileLogger.text('logs/app.log')` or `FileLogger.yaml('logs/events.yaml')`. Calls to `close()` are idempotent; logging after close throws `StateError`.
+
+## Portable sink output
+
+Use `SinkLogger` when application code supplies its own text sinks. It writes one complete serialized frame per record, routes warning and more severe records to an error sink by default, and defaults to compact newline-terminated JSON.
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final primary = StringBuffer();
+  final errors = StringBuffer();
+  final log = SinkLogger(primary, errorSink: errors, name: 'audit');
+
+  log.info('request started', attrs: {'request_id': 'req-42'});
+  log.warning('request slowed', attrs: {'duration_ms': 1200});
+}
+```
+
+Pass `errorThreshold: null` to route everything to the primary sink, or supply any `RecordSerializer` to replace the default JSON framing. Serialization and sink write failures are contained and reported through `onError` or the portable fallback diagnostic path. See [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md).
 
 ## Combining and adapting loggers
 

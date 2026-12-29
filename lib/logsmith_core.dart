@@ -14,6 +14,11 @@
 ///   [RuntimeControlCounters] provide explicit runtime control: numeric
 ///   minimum-level filtering, disabled delivery, pause with bounded replay,
 ///   repeat coalescing configuration, counters, and optional hooks.
+/// - [SinkLogger] writes complete serialized frames to caller-supplied primary
+///   and error text sinks with severity-aware routing.
+/// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
+///   region into ordinary records without global monkey-patching or browser
+///   console interception claims.
 /// - [RecordSerializer] is the abstract serialization seam used by portable
 ///   sink output. Concrete serializers remain documented through
 ///   `package:logsmith/serialization.dart`.
@@ -38,8 +43,11 @@ export 'src/v2/adapters.dart'
         CallbackLogger,
         CompositeLogger,
         SilentLogger;
+export 'src/v2/capture_support.dart' show CaptureErrorHandler;
 export 'src/v2/logger.dart';
+export 'src/v2/print_capture.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';
 export 'src/v2/runtime_control.dart';
+export 'src/v2/sink_logger.dart';
 export 'src/v2/time_source.dart';
