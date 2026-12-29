@@ -47,6 +47,15 @@ void main() {
         handle.end();
         expect(handle, isA<TimerHandle>());
 
+        final TimerHandle operation = timed.startOperation('job');
+        operation.end();
+        final MeasurementContext context = timed.time(
+          'parse',
+          (measure) => measure,
+        );
+        expect(context, isA<MeasurementContext>());
+        expect(await timed.timeAsync('load', (_) async => 2), 2);
+
         final constructorTearOffs = <Object>[
           TerminalLogger.singleLine,
           TerminalLogger.multiline,

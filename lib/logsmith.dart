@@ -11,7 +11,7 @@
 /// - [CompositeLogger], [AsyncLogger], [CallbackLogger], [SilentLogger],
 ///   [SinkLogger], and [TimerLogger] cover fan-out, bounded asynchronous
 ///   delivery, custom output, disabled logging, caller-supplied text sinks,
-///   and named timer measurement.
+///   and named timer and scoped operation measurement.
 /// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
 ///   region into ordinary records.
 ///

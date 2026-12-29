@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../attr.dart';
 import '../level.dart';
+import 'fallback_diagnostics.dart';
 import 'logger.dart';
 import 'time_source.dart';
 
@@ -146,6 +147,133 @@ final class TimerBinding {
     _requireActive(label).cancel(attrs: attrs);
   }
 
+  /// Starts a root scoped operation timer and emits its `start` record.
+  ///
+  /// [attrs] are snapshotted and validated before timer state changes, and
+  /// carry forward to the terminal record. Returns a [TimerHandle] for explicit
+  /// termination. Scoped operation records carry the ordered `path`, one-based
+  /// `depth`, and a `parent_id` when nested.
+  TimerHandle startOperation(
+    String label, {
+    Map<String, Object?> attrs = const {},
+  }) => _startOperation(label, attrs: attrs, parent: null);
+
+  /// Measures a root synchronous operation with [label].
+  ///
+  /// The operation ends when [body] returns; a `Future` returned from [body]
+  /// is only a returned value, so the operation ends immediately. Thrown errors
+  /// are recorded as a failure and rethrown unchanged, and automatic lifecycle
+  /// emission is contained.
+  T time<T>(
+    String label,
+    T Function(MeasurementContext measure) body, {
+    Map<String, Object?> attrs = const {},
+  }) => _runLexical(label, body, attrs: attrs, parent: null);
+
+  /// Measures a root asynchronous operation with [label].
+  ///
+  /// The operation ends when the returned future settles. Failures are
+  /// recorded and complete unchanged, and automatic lifecycle emission is
+  /// contained.
+  Future<T> timeAsync<T>(
+    String label,
+    Future<T> Function(MeasurementContext measure) body, {
+    Map<String, Object?> attrs = const {},
+  }) => _runLexicalAsync(label, body, attrs: attrs, parent: null);
+
+  TimerHandle _startOperation(
+    String label, {
+    required Map<String, Object?> attrs,
+    required _OperationTimer? parent,
+  }) => _beginOperation(
+    label,
+    attrs: attrs,
+    parent: parent,
+    containEmission: false,
+  ).handle;
+
+  T _runLexical<T>(
+    String label,
+    T Function(MeasurementContext measure) body, {
+    required Map<String, Object?> attrs,
+    required _OperationTimer? parent,
+  }) {
+    final operation = _beginOperation(
+      label,
+      attrs: attrs,
+      parent: parent,
+      containEmission: true,
+    );
+    final context = MeasurementContext._(operation);
+    final T result;
+    try {
+      result = body(context);
+    } catch (error, stackTrace) {
+      operation._endContained(error: error, stackTrace: stackTrace);
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    operation._endContained();
+    return result;
+  }
+
+  Future<T> _runLexicalAsync<T>(
+    String label,
+    Future<T> Function(MeasurementContext measure) body, {
+    required Map<String, Object?> attrs,
+    required _OperationTimer? parent,
+  }) {
+    final operation = _beginOperation(
+      label,
+      attrs: attrs,
+      parent: parent,
+      containEmission: true,
+    );
+    final context = MeasurementContext._(operation);
+    final Future<T> pending;
+    try {
+      pending = body(context);
+    } catch (error, stackTrace) {
+      operation._endContained(error: error, stackTrace: stackTrace);
+      return Future<T>.error(error, stackTrace);
+    }
+    return pending.then<T>(
+      (value) {
+        operation._endContained();
+        return value;
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        operation._endContained(error: error, stackTrace: stackTrace);
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    );
+  }
+
+  _OperationTimer _beginOperation(
+    String label, {
+    required Map<String, Object?> attrs,
+    required _OperationTimer? parent,
+    required bool containEmission,
+  }) {
+    final startAttrs = _snapshotCallerAttrs(attrs);
+    final path = List<String>.unmodifiable(<String>[...?parent?.path, label]);
+    final operation = _OperationTimer(
+      binding: this,
+      id: family.allocateId(),
+      label: label,
+      startedAt: family.timeSource.monotonicNow(),
+      startAttrs: startAttrs,
+      parentId: parent?.id,
+      path: path,
+      depth: path.length,
+    );
+    if (containEmission) {
+      operation._emitStartContained();
+    } else {
+      operation._emitStart();
+    }
+    return operation;
+  }
+
   NamedTimer _requireActive(String label) {
     final timer = family.mostRecentActive(label);
     if (timer == null) {
@@ -188,6 +316,44 @@ final class TimerBinding {
     emitter.log(
       outcome.level,
       '${outcome.messagePrefix}: $label',
+      attrs: attrs,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
+  void _emitOperationStart(_OperationTimer operation) {
+    final attrs = mergeAttrs(operation.startAttrs, {
+      _logsmithKey: {_timerKey: operation._payload(phase: 'start')},
+    });
+    emitter.log(
+      Level.info,
+      'operation started: ${operation.label}',
+      attrs: attrs,
+    );
+  }
+
+  void _emitOperationEnd({
+    required _OperationTimer operation,
+    required Map<String, Object?> terminalAttrs,
+    required _OperationOutcome outcome,
+    required Duration duration,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    final callerAttrs = mergeAttrs(operation.startAttrs, terminalAttrs);
+    final attrs = mergeAttrs(callerAttrs, {
+      _logsmithKey: {
+        _timerKey: operation._payload(
+          phase: 'end',
+          outcome: outcome,
+          duration: duration,
+        ),
+      },
+    });
+    emitter.log(
+      outcome.level,
+      '${outcome.messagePrefix}: ${operation.label}',
       attrs: attrs,
       error: error,
       stackTrace: stackTrace,
@@ -363,6 +529,103 @@ final class TimerHandle {
   }
 }
 
+/// Measurement context for starting nested scoped operation timers.
+///
+/// A measurement context is supplied to the lexical [TimerOperations.time] and
+/// [TimerOperations.timeAsync] callbacks. It starts nested child operations
+/// whose lifecycle records carry `parent_id`, the ordered `path`, and one-based
+/// `depth`. It is not a [Logger]: ordinary records logged while an operation is
+/// active remain ordinary records and are not members of the measured
+/// operation.
+///
+/// A context is valid only while its parent operation is active: until the
+/// synchronous callback returns, or until the asynchronous callback's returned
+/// future settles. Using a context after its parent operation has ended throws
+/// [StateError].
+final class MeasurementContext {
+  MeasurementContext._(this._operation);
+
+  final _OperationTimer _operation;
+
+  /// Starts a nested child operation timer and emits its `start` record.
+  ///
+  /// The child record carries this operation's `id` as `parent_id`, the
+  /// ordered `path` from the root operation to the child, and one-based
+  /// `depth`. [attrs] are snapshotted and validated before timer state changes,
+  /// and carry forward to the terminal record.
+  ///
+  /// Throws [StateError] when this context's parent operation has already
+  /// ended.
+  TimerHandle startOperation(
+    String label, {
+    Map<String, Object?> attrs = const {},
+  }) {
+    _ensureActive();
+    return _operation.binding._startOperation(
+      label,
+      attrs: attrs,
+      parent: _operation,
+    );
+  }
+
+  /// Measures a nested synchronous child operation with [label].
+  ///
+  /// The callback receives a [MeasurementContext] for this child operation and
+  /// the child ends when the callback returns. A `Future` returned from the
+  /// callback is only a returned value; the child ends immediately. Thrown
+  /// errors are recorded as a failure and rethrown unchanged. Automatic
+  /// lifecycle emission is contained so logging failure cannot replace the
+  /// callback result or mask its error.
+  ///
+  /// Throws [StateError] when this context's parent operation has already
+  /// ended.
+  T time<T>(
+    String label,
+    T Function(MeasurementContext measure) body, {
+    Map<String, Object?> attrs = const {},
+  }) {
+    _ensureActive();
+    return _operation.binding._runLexical(
+      label,
+      body,
+      attrs: attrs,
+      parent: _operation,
+    );
+  }
+
+  /// Measures a nested asynchronous child operation with [label].
+  ///
+  /// The callback receives a [MeasurementContext] for this child operation and
+  /// the child ends when the returned future settles. Failures are recorded and
+  /// complete unchanged. Automatic lifecycle emission is contained so logging
+  /// failure cannot replace the callback result or mask its error.
+  ///
+  /// Throws [StateError] when this context's parent operation has already
+  /// ended.
+  Future<T> timeAsync<T>(
+    String label,
+    Future<T> Function(MeasurementContext measure) body, {
+    Map<String, Object?> attrs = const {},
+  }) {
+    _ensureActive();
+    return _operation.binding._runLexicalAsync(
+      label,
+      body,
+      attrs: attrs,
+      parent: _operation,
+    );
+  }
+
+  void _ensureActive() {
+    if (_operation.isTerminal) {
+      throw StateError(
+        'logsmith: measurement context is no longer active; '
+        'the parent operation has already ended',
+      );
+    }
+  }
+}
+
 /// Named timer operations for timer-capable logger pipelines.
 ///
 /// These extension methods are available on every [Logger], but they require
@@ -411,6 +674,53 @@ extension TimerOperations on Logger {
   /// active timer matches [label].
   void cancelTimer(String label, {Map<String, Object?> attrs = const {}}) =>
       _requireTimerBinding(this).cancelTimer(label, attrs: attrs);
+
+  /// Starts a root scoped operation timer with [label] and emits its `start`
+  /// record.
+  ///
+  /// [attrs] are snapshotted and carry forward to the terminal record.
+  /// Operation records carry the ordered `path`, one-based `depth`, and a
+  /// `parent_id` when nested. Use a [MeasurementContext] to start nested child
+  /// operations.
+  ///
+  /// Throws [StateError] when this logger pipeline has no timer capability.
+  TimerHandle startOperation(
+    String label, {
+    Map<String, Object?> attrs = const {},
+  }) => _requireTimerBinding(this).startOperation(label, attrs: attrs);
+
+  /// Measures a synchronous operation with [label] and returns the callback
+  /// result unchanged.
+  ///
+  /// The operation ends when [body] returns; a `Future` returned from [body]
+  /// is only a returned value, so the operation ends immediately. Thrown errors
+  /// are recorded as a failure and rethrown unchanged. Automatic lifecycle
+  /// emission is contained so logging failure cannot replace the callback
+  /// result or mask its error. The callback receives a [MeasurementContext]
+  /// for starting nested child operations.
+  ///
+  /// Throws [StateError] when this logger pipeline has no timer capability.
+  T time<T>(
+    String label,
+    T Function(MeasurementContext measure) body, {
+    Map<String, Object?> attrs = const {},
+  }) => _requireTimerBinding(this).time(label, body, attrs: attrs);
+
+  /// Measures an asynchronous operation with [label] and completes with the
+  /// callback result unchanged.
+  ///
+  /// The operation ends when the returned future settles. Failures are
+  /// recorded as a failure and complete unchanged. Automatic lifecycle
+  /// emission is contained so logging failure cannot replace the callback
+  /// result or mask its error. The callback receives a [MeasurementContext]
+  /// for starting nested child operations.
+  ///
+  /// Throws [StateError] when this logger pipeline has no timer capability.
+  Future<T> timeAsync<T>(
+    String label,
+    Future<T> Function(MeasurementContext measure) body, {
+    Map<String, Object?> attrs = const {},
+  }) => _requireTimerBinding(this).timeAsync(label, body, attrs: attrs);
 }
 
 TimerBinding _requireTimerBinding(Logger logger) {
@@ -436,6 +746,18 @@ enum _TimerOutcome {
   cancelled('cancelled', Level.warning, 'timer cancelled');
 
   const _TimerOutcome(this.wireName, this.level, this.messagePrefix);
+
+  final String wireName;
+  final Level level;
+  final String messagePrefix;
+}
+
+enum _OperationOutcome {
+  success('success', Level.success, 'operation completed'),
+  failure('failure', Level.error, 'operation failed'),
+  cancelled('cancelled', Level.warning, 'operation cancelled');
+
+  const _OperationOutcome(this.wireName, this.level, this.messagePrefix);
 
   final String wireName;
   final Level level;
@@ -521,5 +843,146 @@ final class NamedTimer {
       error: error,
       stackTrace: stackTrace,
     );
+  }
+}
+
+final class _OperationTimer {
+  _OperationTimer({
+    required this.binding,
+    required this.id,
+    required this.label,
+    required this.startedAt,
+    required this.startAttrs,
+    required this.parentId,
+    required this.path,
+    required this.depth,
+  });
+
+  final TimerBinding binding;
+  final String id;
+  final String label;
+  final Duration startedAt;
+  final Map<String, Object?> startAttrs;
+  final String? parentId;
+  final List<String> path;
+  final int depth;
+  bool _terminal = false;
+
+  TimerFamily get family => binding.family;
+
+  bool get isTerminal => _terminal;
+
+  TimerHandle get handle => TimerHandle._(
+    onEnd: (attrs, error, stackTrace) =>
+        end(attrs: attrs, error: error, stackTrace: stackTrace),
+    onCancel: (attrs) => cancel(attrs: attrs),
+  );
+
+  Map<String, Object?> _payload({
+    required String phase,
+    _OperationOutcome? outcome,
+    Duration? duration,
+  }) => <String, Object?>{
+    'id': id,
+    'label': label,
+    'phase': phase,
+    'parent_id': ?parentId,
+    'path': path,
+    'depth': depth,
+    if (outcome != null) 'outcome': outcome.wireName,
+    if (duration != null) 'duration': duration,
+  };
+
+  void _emitStart() {
+    binding._emitOperationStart(this);
+  }
+
+  void _emitStartContained() {
+    try {
+      binding._emitOperationStart(this);
+    } catch (failure) {
+      writeFallbackDiagnostic(
+        'logsmith: operation timer start failed: $failure',
+      );
+    }
+  }
+
+  void end({
+    Map<String, Object?> attrs = const {},
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    if (_terminal) return;
+    final terminalAttrs = _snapshotCallerAttrs(attrs);
+    final duration = family.timeSource.monotonicNow() - startedAt;
+    final outcome = error == null
+        ? _OperationOutcome.success
+        : _OperationOutcome.failure;
+    _finish(
+      terminalAttrs: terminalAttrs,
+      outcome: outcome,
+      duration: duration,
+      error: error,
+      stackTrace: stackTrace,
+      contained: false,
+    );
+  }
+
+  void cancel({Map<String, Object?> attrs = const {}}) {
+    if (_terminal) return;
+    final terminalAttrs = _snapshotCallerAttrs(attrs);
+    final duration = family.timeSource.monotonicNow() - startedAt;
+    _finish(
+      terminalAttrs: terminalAttrs,
+      outcome: _OperationOutcome.cancelled,
+      duration: duration,
+      contained: false,
+    );
+  }
+
+  void _endContained({Object? error, StackTrace? stackTrace}) {
+    if (_terminal) return;
+    final duration = family.timeSource.monotonicNow() - startedAt;
+    final outcome = error == null
+        ? _OperationOutcome.success
+        : _OperationOutcome.failure;
+    _finish(
+      terminalAttrs: const <String, Object?>{},
+      outcome: outcome,
+      duration: duration,
+      error: error,
+      stackTrace: stackTrace,
+      contained: true,
+    );
+  }
+
+  void _finish({
+    required Map<String, Object?> terminalAttrs,
+    required _OperationOutcome outcome,
+    required Duration duration,
+    Object? error,
+    StackTrace? stackTrace,
+    required bool contained,
+  }) {
+    _terminal = true;
+    void emit() => binding._emitOperationEnd(
+      operation: this,
+      terminalAttrs: terminalAttrs,
+      outcome: outcome,
+      duration: duration,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    if (contained) {
+      try {
+        emit();
+      } catch (failure) {
+        writeFallbackDiagnostic(
+          'logsmith: operation timer end failed: $failure',
+        );
+      }
+    } else {
+      emit();
+    }
   }
 }
