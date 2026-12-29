@@ -15,6 +15,7 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
 - [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md)
 - [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md)
+- [Structural attr grouping](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/grouping.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
 - [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md)
 - [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md)
@@ -172,6 +173,30 @@ void main() {
 ```
 
 Inject `ManualTimeSource` for deterministic tests; `SystemTimeSource` is the default. Terminal text renders durations compactly (`842µs`, `12.5ms`, `1.4s`, `2m 3s`), while structured formats keep integer microseconds. See [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md).
+
+## Structural attr grouping
+
+`withGroup` derives a namespace-context logger that places future persistent and call-site attrs inside an ordinary nested map. `groupAttrs` is the one-shot helper for a single event. Grouped attrs deep-merge like every other attr layer and carry no hidden group metadata.
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final log = CallbackLogger((record) {
+    // record.attrs: {'db': {'rows': 3}}
+  }, name: 'checkout');
+
+  final db = log.withGroup('db');
+  db.info('query complete', attrs: {'rows': 3});
+
+  log.info('one-shot', attrs: groupAttrs('db', {'rows': 3}));
+
+  final timedDb = TimerLogger(log).withGroup('db');
+  timedDb.startTimer('query', attrs: {'route': '/orders'}).end();
+}
+```
+
+Structured formats preserve the nesting; text and logfmt keep their dotted-key flattening. The `logsmith` namespace is reserved for system structure such as `logsmith.timer`, so grouping never nests or overwrites top-level `logsmith` payloads. See [Structural attr grouping](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/grouping.md).
 
 ## Combining and adapting loggers
 
