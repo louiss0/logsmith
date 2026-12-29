@@ -47,6 +47,14 @@ void main() {
         handle.end();
         expect(handle, isA<TimerHandle>());
 
+        final grouped = CallbackLogger((_) {}, name: 'grouped').withGroup('db');
+        final GroupedLogger nestedGroup = grouped.withGroup('replica');
+        final Map<String, Object?> groupedAttrs = groupAttrs('db', {'rows': 3});
+        nestedGroup.info('grouped event', attrs: groupedAttrs);
+        expect(groupedAttrs, {
+          'db': {'rows': 3},
+        });
+
         final constructorTearOffs = <Object>[
           TerminalLogger.singleLine,
           TerminalLogger.multiline,

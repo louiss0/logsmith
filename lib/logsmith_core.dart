@@ -30,6 +30,9 @@
 ///   measurement around any logger. Timer capability is not part of the base
 ///   [Logger] interface; timer operations throw a documented [StateError] on
 ///   pipelines with no timer capability.
+/// - [GroupedLogger], [LoggerGrouping], and [groupAttrs] add structural attr
+///   grouping: nested-map construction with namespace-context derivation and
+///   one-shot helpers, without hidden group metadata or lifecycle semantics.
 ///
 /// Native-oriented destinations such as `TerminalLogger`, `MachineLogger`,
 /// and `FileLogger`, terminal themes and capability types, and native
@@ -48,6 +51,7 @@ export 'src/v2/adapters.dart'
         CompositeLogger,
         SilentLogger;
 export 'src/v2/capture_support.dart' show CaptureErrorHandler;
+export 'src/v2/grouping.dart';
 export 'src/v2/logger.dart';
 export 'src/v2/print_capture.dart';
 export 'src/v2/record.dart';
