@@ -37,3 +37,20 @@ jobs:
 
       - name: Validate package publication
         run: dart pub publish --dry-run
+
+  recipe-lanes:
+    name: Integration recipe lanes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.13.2'
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Run integration recipe lanes
+        run: dart run tool/run_recipe_lanes.dart
