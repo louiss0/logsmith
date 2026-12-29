@@ -1,0 +1,14 @@
+name: logsmith_recipe_http
+description: Compile-checked package:http integration recipe for logsmith HTTP client-traffic logging.
+publish_to: none
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  http: 1.7.0
+  logsmith:
+    path: ../../..
+
+dev_dependencies:
+  test: ^1.25.6
