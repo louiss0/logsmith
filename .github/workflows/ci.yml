@@ -12,7 +12,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
+        dart: ['3.13.2', stable]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ matrix.dart }}
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Check formatting
+        if: ${{ matrix.dart == 'stable' }}
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: dart analyze
+
+      - name: Test
+        run: dart test
+
+      - name: Validate package publication
+        run: dart pub publish --dry-run
+
+  verify-macos:
+    name: macos-latest / Dart ${{ matrix.dart }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
         dart: ['3.13.2', stable]
 
     steps:
