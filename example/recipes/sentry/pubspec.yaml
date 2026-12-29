@@ -1,0 +1,14 @@
+name: logsmith_recipe_sentry
+description: Compile-checked Sentry integration recipe for logsmith segmented telemetry forwarding.
+publish_to: none
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  logsmith:
+    path: ../../..
+  sentry: '>=9.30.2 <11.0.0'
+
+dev_dependencies:
+  test: ^1.25.6
