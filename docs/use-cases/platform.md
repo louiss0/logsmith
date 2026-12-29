@@ -6,7 +6,7 @@ logsmith separates its platform-independent logging core from native-oriented de
 
 | Import | Scope | Contents |
 | --- | --- | --- |
-| `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, error-handler typedefs, and the abstract `RecordSerializer` seam. |
+| `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
 | `package:logsmith/logsmith.dart` | Native superset | The portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, terminal themes, and terminal capability types. |
 | `package:logsmith/serialization.dart` | Portable serialization | Concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace), `FileTextLayout`, `LogfmtNewlineMode`, and `machineRecordToValueTree`. |
 
@@ -40,6 +40,10 @@ Platform-dependent behavior is confined to same-API leaf implementations selecte
 
 - On native VM platforms, `IsolateIdentity.capture()` keeps its current behavior and captures the current isolate's identity.
 - On platforms without isolate support, including browser JavaScript and Wasm runtimes, `IsolateIdentity.capture()` throws a documented `UnsupportedError` because there is no isolate identity to capture.
+
+### Print capture
+
+`PrintCapture` is portable. Its scoped zone print hook uses `dart:async` only and never claims browser console interception; it captures Dart `print` output in the installed dynamic region and converts each print call into one record. See [Environment capture](environment-capture.md) for record mapping, redirect/tee behavior, nesting, recursion protection, and failure containment.
 
 ### Adapter fallback diagnostics
 

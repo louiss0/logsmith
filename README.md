@@ -14,6 +14,7 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
+- [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md)
 - [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md)
 - [Migration from v1 to v2](https://github.com/louiss0/logsmith/blob/main/docs/migration-v1-to-v2.md)
 
@@ -27,7 +28,7 @@ A logger turns a call into a structured **Record** containing a level, message, 
 
 logsmith exposes separate entrypoints for platform-independent logging and native destinations:
 
-- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
+- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
 - `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, and terminal themes and capability types. Existing native applications keep this import unchanged.
 - `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
 
