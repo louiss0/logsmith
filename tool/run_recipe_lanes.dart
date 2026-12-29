@@ -140,12 +140,42 @@ Future<bool> _runStep(RecipeLane lane, List<String> arguments) async {
 }
 
 Map<String, String> _resolvedVersions(RecipeLane lane) {
+  // `package_graph.json` records resolved versions on every current SDK;
+  // `package_config.json` only carries them on some SDKs, so fall back to it.
+  final graphVersions = _versionsFromGraph(lane);
+  if (graphVersions.isNotEmpty) return graphVersions;
+
   final configFile = File(
     '${lane.directory.path}/.dart_tool/package_config.json',
   );
   if (!configFile.existsSync()) return const {};
 
   final decoded = jsonDecode(configFile.readAsStringSync());
+  if (decoded is! Map<String, Object?>) return const {};
+  final packages = decoded['packages'];
+  if (packages is! List<Object?>) return const {};
+
+  final versions = <String, String>{};
+  for (final package in packages) {
+    if (package is! Map<String, Object?>) continue;
+    final name = package['name'];
+    final version = package['version'];
+    if (name is String &&
+        version is String &&
+        lane.dependencies.containsKey(name)) {
+      versions[name] = version;
+    }
+  }
+  return versions;
+}
+
+Map<String, String> _versionsFromGraph(RecipeLane lane) {
+  final graphFile = File(
+    '${lane.directory.path}/.dart_tool/package_graph.json',
+  );
+  if (!graphFile.existsSync()) return const {};
+
+  final decoded = jsonDecode(graphFile.readAsStringSync());
   if (decoded is! Map<String, Object?>) return const {};
   final packages = decoded['packages'];
   if (packages is! List<Object?>) return const {};
