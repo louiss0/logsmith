@@ -43,7 +43,8 @@ void main() {
   // Output outside capture scopes keeps its original behavior.
   print('captured ${records.length} records:');
   for (final record in records) {
-    final source = record.attrs['logsmith.capture.source'];
+    final source =
+        ((record.attrs['logsmith']! as Map)['capture']! as Map)['source'];
     print('${record.level.name} source=$source message=${record.message}');
   }
 
@@ -51,7 +52,8 @@ void main() {
     throw StateError('expected 5 captured records, got ${records.length}');
   }
   final sources = [
-    for (final record in records) record.attrs['logsmith.capture.source'],
+    for (final record in records)
+      ((record.attrs['logsmith']! as Map)['capture']! as Map)['source'],
   ];
   if (sources.join('|') != 'print|stdout|stderr|print|stdout') {
     throw StateError('unexpected capture sources: $sources');

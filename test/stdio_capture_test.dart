@@ -192,10 +192,18 @@ void main() {
       expect(records[0].message, 'captured stdout');
       expect(records[0].level, Level.info);
       expect(records[0].name, 'capture');
-      expect(records[0].attrs, {'logsmith.capture.source': 'stdout'});
+      expect(records[0].attrs, {
+        'logsmith': {
+          'capture': {'source': 'stdout'},
+        },
+      });
       expect(records[1].message, 'captured stderr');
       expect(records[1].level, Level.warning);
-      expect(records[1].attrs, {'logsmith.capture.source': 'stderr'});
+      expect(records[1].attrs, {
+        'logsmith': {
+          'capture': {'source': 'stderr'},
+        },
+      });
       expect(out.chunks, isEmpty);
       expect(err.chunks, isEmpty);
     });
@@ -252,7 +260,11 @@ void main() {
       ]);
       expect(
         records.map((record) => record.attrs),
-        everyElement({'logsmith.capture.source': 'stdout'}),
+        everyElement({
+          'logsmith': {
+            'capture': {'source': 'stdout'},
+          },
+        }),
       );
       expect(out.chunks, isEmpty);
     });
@@ -505,7 +517,11 @@ void main() {
       expect(_messages(records), ['a\nb', 'é', ' bytes']);
       expect(
         records.map((record) => record.attrs),
-        everyElement({'logsmith.capture.source': 'stdout'}),
+        everyElement({
+          'logsmith': {
+            'capture': {'source': 'stdout'},
+          },
+        }),
       );
       expect(out.chunks, isEmpty);
     });
@@ -703,10 +719,34 @@ void main() {
 
         expect(records.single.attrs, {
           'component': 'legacy',
-          'logsmith.capture.source': 'stdout',
+          'logsmith': {
+            'capture': {'source': 'stdout'},
+          },
         });
       },
     );
+
+    test('grouped destination keeps the capture payload top-level', () {
+      final records = <Record>[];
+      final destination = CallbackLogger(records.add)
+          .withGroup('legacy')
+          .withAttrs({'component': 'old'});
+      final out = _RecordingStdout();
+      final err = _RecordingStdout();
+
+      _withRecordingStreams(out, err, () {
+        StdioCapture.run(destination, () {
+          stdout.writeln('grouped');
+        });
+      });
+
+      expect(records.single.attrs, {
+        'legacy': {'component': 'old'},
+        'logsmith': {
+          'capture': {'source': 'stdout'},
+        },
+      });
+    });
 
     test('destination output is recursion-protected and forwarded', () {
       final records = <Record>[];
@@ -1045,9 +1085,21 @@ void main() {
           Level.error,
         ]);
         expect(records.map((record) => record.attrs), [
-          {'logsmith.capture.source': 'print'},
-          {'logsmith.capture.source': 'stdout'},
-          {'logsmith.capture.source': 'stderr'},
+          {
+            'logsmith': {
+              'capture': {'source': 'print'},
+            },
+          },
+          {
+            'logsmith': {
+              'capture': {'source': 'stdout'},
+            },
+          },
+          {
+            'logsmith': {
+              'capture': {'source': 'stderr'},
+            },
+          },
         ]);
         expect(originalPrint, isEmpty);
         expect(out.chunks, isEmpty);

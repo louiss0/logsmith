@@ -945,7 +945,11 @@ void main() {
         final record = records.single;
         expect(record.level, Level.info);
         expect(record.message, 'captured');
-        expect(record.attrs, {'logsmith.capture.source': 'print'});
+        expect(record.attrs, {
+          'logsmith': {
+            'capture': {'source': 'print'},
+          },
+        });
         expect(record.name, 'capture');
         expect(original, isEmpty);
       },
@@ -1087,7 +1091,9 @@ void main() {
 
         expect(records.single.attrs, {
           'component': 'legacy',
-          'logsmith.capture.source': 'print',
+          'logsmith': {
+            'capture': {'source': 'print'},
+          },
         });
       },
     );

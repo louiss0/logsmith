@@ -22,8 +22,9 @@ import 'logger.dart';
 /// write/chunk-oriented: there is no logical line buffering, so a logical line
 /// written in several chunks becomes several records. Records use
 /// [stdoutSeverity] (default [Level.info]) or [stderrSeverity] (default
-/// [Level.warning]) and carry the source identity `logsmith.capture.source`
-/// set to `stdout` or `stderr`.
+/// [Level.warning]) and carry the source identity at `logsmith.capture.source`
+/// set to `stdout` or `stderr`, nested under the reserved `logsmith` map as
+/// `{'logsmith': {'capture': {'source': 'stdout'}}}`.
 ///
 /// Byte content is decoded incrementally per stream with the current stream
 /// encoding, so multibyte characters split across chunks are reconstructed.
@@ -145,8 +146,9 @@ abstract final class StdioCapture {
 /// (default [Level.info]) and source `print`. Stdio writes become write/chunk
 /// records with [stdoutSeverity] (default [Level.info]) or [stderrSeverity]
 /// (default [Level.warning]) and source `stdout` or `stderr`. All captured
-/// records carry the source identity at `logsmith.capture.source` and are
-/// ordinary records for the destination pipeline.
+/// records carry the source identity at `logsmith.capture.source`, nested
+/// under the reserved `logsmith` map, and are ordinary records for the
+/// destination pipeline.
 ///
 /// Conversion and delivery ordering, chunk conversion, incremental decoding,
 /// fake-stream behavior, redirect versus explicit tee forwarding, innermost-wins
@@ -399,11 +401,7 @@ final class _CaptureStreamCore {
   void _emit(String message) {
     guard.guard(() {
       try {
-        destination.log(
-          severity,
-          message,
-          attrs: {captureSourceAttrKey: source},
-        );
+        destination.log(severity, message, attrs: captureSourceAttrs(source));
       } catch (error, stackTrace) {
         reportCaptureFailure(onError, error, stackTrace);
       }

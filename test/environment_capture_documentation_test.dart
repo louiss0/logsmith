@@ -86,8 +86,14 @@ void main() {
       expect(stderrLines, isNot(contains('legacy stderr line')));
       // Summary printed outside the capture scopes.
       expect(stdoutText, contains('captured 10 records:'));
-      expect(stdoutText, contains('"logsmith.capture.source":"stdout"'));
-      expect(stdoutText, contains('"logsmith.capture.source":"stderr"'));
+      expect(
+        stdoutText,
+        contains('"logsmith":{"capture":{"source":"stdout"}}'),
+      );
+      expect(
+        stdoutText,
+        contains('"logsmith":{"capture":{"source":"stderr"}}'),
+      );
     });
   });
 }
