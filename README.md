@@ -14,7 +14,9 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
 - [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md)
+- [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
+- [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md)
 - [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md)
 - [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md)
 - [Migration from v1 to v2](https://github.com/louiss0/logsmith/blob/main/docs/migration-v1-to-v2.md)
@@ -29,7 +31,7 @@ A logger turns a call into a structured **Record** containing a level, message, 
 
 logsmith exposes separate entrypoints for platform-independent logging and native destinations:
 
-- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
+- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `TimerLogger` with named timer operations and `TimeSource` implementations, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
 - `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, and terminal themes and capability types. Existing native applications keep this import unchanged.
 - `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
 
@@ -149,6 +151,28 @@ void main() {
 
 Pass `errorThreshold: null` to route everything to the primary sink, or supply any `RecordSerializer` to replace the default JSON framing. Serialization and sink write failures are contained and reported through `onError` or the portable fallback diagnostic path. See [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md).
 
+## Timers
+
+`TimerLogger` wraps any logger with named timer measurement. Lifecycle records carry `logsmith.timer` identity, outcome, and typed duration, and ending or cancelling computes the duration before delivery so asynchronous delivery cannot change it.
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final log = TimerLogger(CallbackLogger((record) {
+    // Handle ordinary and timer lifecycle records.
+  }, name: 'checkout'));
+
+  final handle = log.startTimer('load', attrs: {'route': '/orders'});
+  handle.end(attrs: {'rows': 3});
+
+  log.startTimer('sync');
+  log.cancelTimer('sync', attrs: {'reason': 'superseded'});
+}
+```
+
+Inject `ManualTimeSource` for deterministic tests; `SystemTimeSource` is the default. Terminal text renders durations compactly (`842µs`, `12.5ms`, `1.4s`, `2m 3s`), while structured formats keep integer microseconds. See [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md).
+
 ## Combining and adapting loggers
 
 Use `CompositeLogger` to send the same event to multiple destinations. It forwards to children in order and closes lifecycle-aware children when closed.
@@ -183,6 +207,28 @@ callback.warning('captured for application-specific handling');
 ```
 
 `CallbackLogger` is a simple seam when application code needs the immutable Record. Extend the `Logger` base class only when the behavior itself must change.
+
+## Runtime control
+
+`RuntimeController` plus `ControlledLogger` provide explicit runtime control without a hidden global control plane. Defaults suppress nothing; change state when application configuration or an operational switch demands it:
+
+```dart
+final controller = RuntimeController();
+final log = ControlledLogger(destination, controller: controller);
+
+log.info('delivered by default');
+
+controller.minimumLevel = Level.warning;
+log.info('filtered by the numeric minimum level');
+
+controller.pause();
+log.error('held in the bounded replay buffer');
+controller.resume(); // Replays buffered records in order.
+
+await log.close();
+```
+
+Filtering is inclusive and numeric, `enabled = false` suppresses every event including fatal, and paused events are validated and snapshotted into a bounded buffer (default 1024, oldest-drop overflow) whose records are re-evaluated at replay time and delivered with replay-time timestamps. `controller.counters` exposes immutable `filtered`, `replayDropped`, `replayed`, and `coalesced` snapshots, and optional `onFiltered`, `onReplayDropped`, `onReplayed`, and `onCoalesced` hooks observe individual decisions with failures contained. `withAttrs` derivatives share the same controller and replay state, while independent compositions can use independent controllers. Repeat coalescing is configured through `controller.repeatPolicy` with a `RepeatCoalescingPolicy` and is disabled by default. See [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md).
 
 ## Try the examples
 
