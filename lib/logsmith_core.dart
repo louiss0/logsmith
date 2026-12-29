@@ -26,10 +26,13 @@
 ///   [ManualTimeSource] provide the monotonic clock and single-shot cancellable
 ///   scheduling capability shared by timers and runtime repeat coalescing.
 ///   Time sources do not own wall-clock `Record.time`.
-/// - [TimerLogger], [TimerHandle], and [TimerOperations] add named timer
-///   measurement around any logger. Timer capability is not part of the base
-///   [Logger] interface; timer operations throw a documented [StateError] on
-///   pipelines with no timer capability.
+/// - [TimerLogger], [TimerHandle], [MeasurementContext], and
+///   [TimerOperations] add named timer and scoped operation measurement around
+///   any logger. Scoped operations support lexical synchronous/asynchronous
+///   forms, manual handles, and nested child operations identified by
+///   `parent_id`, ordered `path`, and one-based `depth`. Timer capability is
+///   not part of the base [Logger] interface; timer operations throw a
+///   documented [StateError] on pipelines with no timer capability.
 /// - [GroupedLogger], [LoggerGrouping], and [groupAttrs] add structural attr
 ///   grouping: nested-map construction with namespace-context derivation and
 ///   one-shot helpers, without hidden group metadata or lifecycle semantics.
@@ -59,4 +62,5 @@ export 'src/v2/record_serializer.dart';
 export 'src/v2/runtime_control.dart';
 export 'src/v2/sink_logger.dart';
 export 'src/v2/time_source.dart';
-export 'src/v2/timers.dart' show TimerHandle, TimerLogger, TimerOperations;
+export 'src/v2/timers.dart'
+    show MeasurementContext, TimerHandle, TimerLogger, TimerOperations;

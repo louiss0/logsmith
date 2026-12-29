@@ -38,9 +38,15 @@ copy it alongside their source; it imports only `package:logsmith/logsmith_core`
 and does not depend on `package:http` or Dio. The `package:http` recipe is
 documented in [`http/README.md`](http/README.md).
 
-The Sentry recipe is documented in [`sentry/README.md`](sentry/README.md). It
-keeps one shared copyable source under `sentry/lib/` and verifies it in floating
-major lanes `sentry: ^9.30.2` (`lanes/v9/`) and `sentry: ^10.10.0`
-(`lanes/v10/`) with controlled fake-sink tests and no network access. It uses
-the same conservative redaction key vocabulary as the shared debug payload
-encoder without copying the encoder itself.
+Implemented recipe families:
+
+- [`bloc/`](bloc/README.md) — application-owned pure-Dart `BlocObserver`
+  recipe (normal and debug variants) verified against `bloc: 9.2.2`.
+- [`http/`](http/README.md) — passive `package:http` client composition recipe
+  (normal and debug variants) verified against `http: 1.7.0`.
+- [`sentry/`](sentry/README.md) — application-owned Sentry bridge recipe with
+  segmented breadcrumbs/structured logs and hybrid issue events, verified in
+  floating major lanes `sentry: ^9.30.2` (`lanes/v9/`) and `sentry: ^10.10.0`
+  (`lanes/v10/`) with one shared source and controlled fake-sink tests. It uses
+  the same conservative redaction key vocabulary as the shared debug payload
+  encoder without copying the encoder itself.
