@@ -22,12 +22,12 @@ dart run example/terminal_logger.dart
 | `callback_logger.dart` | `CallbackLogger` | Exporting immutable `Record` values to application code for metrics and warning/error alerting. |
 | `custom_logger.dart` | custom `Logger` | Controlled inheritance: a filtering logger that wraps another logger and only forwards warning-or-more-severe events. |
 | `portable_core.dart` | `CallbackLogger`, `CompositeLogger`, `AsyncLogger`, `SilentLogger` | The portable `logsmith_core.dart` import: composition and record capture without native destinations, plus portable serialization from `serialization.dart`. |
-| `environment_capture.dart` | `PrintCapture` | Scoped environment bridging: converting Dart `print` output into structured records, redirect versus tee, and printing outside the capture region. |
+| `environment_capture.dart` | `PrintCapture`, `StdioCapture`, `EnvironmentCapture` | Scoped environment bridging: converting Dart `print` output, native `stdout`/`stderr` writes, and combined print plus stdio output into structured records; redirect versus tee, async capture, and output outside the capture region. |
 | `sink_logger.dart` | `SinkLogger` | Explicit primary/error `StringSink` routing in the portable core, compact JSON framing, custom serializer injection, an all-primary null threshold, and derived persistent attrs. |
 | `manual_time_source.dart` | `SystemTimeSource`, `ManualTimeSource` | Injectable monotonic time and cancellable single-shot scheduling: real platform timers in production and deterministic time advancement for timer and repeat-coalescing tests. |
 | `timers.dart` | `TimerLogger`, `TimerHandle` | Named timer lifecycle records with deterministic manual time: handle-based success, explicit cancellation, label convenience, failure metadata, and compact terminal duration rendering. |
 | `structural_groups.dart` | `GroupedLogger`, `groupAttrs` | Structural attr grouping: namespace contexts, nested paths, one-shot helpers, recursive deep merging, collisions, explicit nulls, structured versus text/logfmt flattening, reserved `logsmith` structure, and timer capability delegation. |
-| `runtime_controller.dart` | `RuntimeController`, `ControlledLogger` | Explicit runtime control: numeric minimum-level filtering, the disabled state, pause with bounded replay and oldest-drop overflow, replay-time controls and timestamps, counters and hooks, and placement around async and composite loggers. |
+| `runtime_controller.dart` | `RuntimeController`, `ControlledLogger`, `RepeatCoalescingPolicy` | Explicit runtime control: numeric minimum-level filtering, the disabled state, pause with bounded replay and oldest-drop overflow, replay-time controls and timestamps, repeat coalescing with deterministic `ManualTimeSource` windows and structured `logsmith.repeat` summaries, counters and hooks, and placement around async and composite loggers. |
 
 Run any one of them directly, for example:
 
@@ -162,6 +162,7 @@ separate job.
 - By default, terminal and machine loggers route warnings and more severe events to stderr. Pass `stderrThreshold: null` where stdout-only behavior is required. `SinkLogger` mirrors that default routing to a caller-supplied error sink; pass `errorThreshold: null` for all-primary output.
 - `FileLogger`, `CompositeLogger`, and `AsyncLogger` expose lifecycle behavior. Use `flush()`/`close()` at correctness-sensitive shutdown boundaries; closing an async logger also closes its inner logger when supported.
 - `SilentLogger` still validates and accepts events, but writes nothing. This makes it useful when logging is optional rather than when output merely needs filtering.
+- Environment capture is explicit scoped composition. `PrintCapture` is portable; `StdioCapture` and `EnvironmentCapture` are native-only and exported only from `package:logsmith/logsmith.dart`. Capture never flushes or closes the destination logger or the real process streams, and nested scopes are innermost-wins.
 
 ## Other files in this directory
 

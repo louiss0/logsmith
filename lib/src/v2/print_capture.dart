@@ -79,27 +79,12 @@ abstract final class PrintCapture {
     return runZoned(
       body,
       zoneValues: {captureRecursionGuardKey: guard},
-      zoneSpecification: ZoneSpecification(
-        print: (self, parent, zone, line) {
-          if (guard.isActive) {
-            parent.print(zone, line);
-            return;
-          }
-          guard.guard(() {
-            try {
-              destination.log(
-                severity,
-                line,
-                attrs: const {captureSourceAttrKey: 'print'},
-              );
-            } catch (error, stackTrace) {
-              reportCaptureFailure(onError, error, stackTrace);
-            }
-          });
-          if (tee) {
-            parent.print(zone, line);
-          }
-        },
+      zoneSpecification: printCaptureZoneSpecification(
+        destination: destination,
+        severity: severity,
+        tee: tee,
+        onError: onError,
+        guard: guard,
       ),
     );
   }

@@ -74,6 +74,7 @@ void main() {
           'lib/src/v2/terminal_logger.dart',
           'lib/src/v2/machine_logger.dart',
           'lib/src/v2/file_logger.dart',
+          'lib/src/v2/stdio_capture.dart',
           'lib/src/color.dart',
           'lib/src/handler.dart',
         ]) {
@@ -125,11 +126,27 @@ void main() {
         'lib/src/v2/terminal_logger.dart',
         'lib/src/v2/machine_logger.dart',
         'lib/src/v2/file_logger.dart',
+        'lib/src/v2/stdio_capture.dart',
       ]) {
         expect(graph.files, contains(nativeModule));
       }
       expect(graph.dartLibraries, contains('dart:io'));
     });
+
+    test(
+      'portable core does not export native stdio or environment capture',
+      () {
+        final core = File('lib/logsmith_core.dart').readAsStringSync();
+        expect(core, isNot(contains('stdio_capture')));
+        expect(core, isNot(contains('StdioCapture')));
+        expect(core, isNot(contains('EnvironmentCapture')));
+
+        final nativeSuperset = File('lib/logsmith.dart').readAsStringSync();
+        expect(nativeSuperset, contains("export 'src/v2/stdio_capture.dart'"));
+        expect(nativeSuperset, contains('StdioCapture'));
+        expect(nativeSuperset, contains('EnvironmentCapture'));
+      },
+    );
 
     test('conditional leaves expose the same API on every platform', () {
       expect(

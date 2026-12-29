@@ -39,6 +39,10 @@ void main() {
         sink.info('sink event', attrs: {'ok': true});
         expect(buffer.toString(), contains('"message":"sink event"'));
 
+        final silent = SilentLogger();
+        expect(StdioCapture.run(silent, () => 1), 1);
+        expect(EnvironmentCapture.run(silent, () => 2), 2);
+
         final timed = TimerLogger(
           CallbackLogger((_) {}, name: 'timed'),
           timeSource: ManualTimeSource(),
@@ -202,6 +206,31 @@ void main() {
         final v2Output = '${v2Result.stdout}\n${v2Result.stderr}';
         expect(v2Result.exitCode, isNot(0));
         expect(v2Output, contains('package:logsmith/v2.dart'));
+
+        final portableNativeCapture = File(
+          '${dir.path}${Platform.pathSeparator}portable_native_capture.dart',
+        );
+        portableNativeCapture.writeAsStringSync(r'''
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  StdioCapture? stdio;
+  EnvironmentCapture? environment;
+  print('$stdio$environment');
+}
+''');
+        final portableResult = await Process.run('dart', [
+          'analyze',
+          portableNativeCapture.path,
+        ]);
+        final portableOutput =
+            '${portableResult.stdout}\n${portableResult.stderr}';
+        expect(portableResult.exitCode, isNot(0));
+        expect(portableOutput, contains("Undefined class 'StdioCapture'"));
+        expect(
+          portableOutput,
+          contains("Undefined class 'EnvironmentCapture'"),
+        );
       } finally {
         if (dir.existsSync()) dir.deleteSync(recursive: true);
       }
