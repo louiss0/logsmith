@@ -21,6 +21,7 @@ dart run example/terminal_logger.dart
 | `async_logger.dart` | `AsyncLogger` | Bounded asynchronous delivery to a file, delivery-error observation, and deterministic shutdown with `close()`. |
 | `callback_logger.dart` | `CallbackLogger` | Exporting immutable `Record` values to application code for metrics and warning/error alerting. |
 | `custom_logger.dart` | custom `Logger` | Controlled inheritance: a filtering logger that wraps another logger and only forwards warning-or-more-severe events. |
+| `portable_core.dart` | `CallbackLogger`, `CompositeLogger`, `AsyncLogger`, `SilentLogger` | The portable `logsmith_core.dart` import: composition and record capture without native destinations, plus portable serialization from `serialization.dart`. |
 
 Run any one of them directly, for example:
 

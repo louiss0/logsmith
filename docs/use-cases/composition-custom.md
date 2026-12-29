@@ -2,6 +2,8 @@
 
 The small v2 adapters compose use-case loggers without reintroducing a public handler pipeline. Use the narrowest adapter that expresses the behavior you need.
 
+The adapters in this guide are exported from both `package:logsmith/logsmith_core.dart` and `package:logsmith/logsmith.dart`. Choose the portable core import when application code does not need native destinations; see [Platform support and portable imports](platform.md).
+
 ## SilentLogger
 
 `SilentLogger` is the null-object logger:

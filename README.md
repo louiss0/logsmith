@@ -14,6 +14,7 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
+- [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md)
 - [Migration from v1 to v2](https://github.com/louiss0/logsmith/blob/main/docs/migration-v1-to-v2.md)
 
 ## How it works
@@ -21,6 +22,28 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 A logger turns a call into a structured **Record** containing a level, message, timestamp, attributes, and optional diagnostic data such as an error and stack trace. Choose a logger for the destination; the logger handles event construction, formatting, routing, and delivery. Application code can depend on the shared `Logger` type instead of an output pipeline.
 
 `withAttrs` returns a derived logger with persistent attributes. It does not mutate the original logger, and attributes passed at the call site override persistent values with the same key. Attribute values can be strings, numbers, booleans, dates, durations, URIs, nulls, and nested maps or iterables.
+
+## Portable core and native superset
+
+logsmith exposes separate entrypoints for platform-independent logging and native destinations:
+
+- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
+- `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, and terminal themes and capability types. Existing native applications keep this import unchanged.
+- `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final log = CallbackLogger((record) {
+    // Handle the immutable Record.
+  }, name: 'portable');
+
+  log.info('portable event', attrs: {'ok': true});
+}
+```
+
+`IsolateIdentity` is portable immutable data. Capturing the current isolate remains a native capability: `IsolateIdentity.capture()` keeps native VM behavior and throws `UnsupportedError` on platforms without isolate support. Adapter fallback diagnostics write to native stderr where available and fall back to portable `print` otherwise. Browser runtime compatibility is not claimed here; it requires separate runtime verification. See [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md).
 
 ## Terminal logging
 
