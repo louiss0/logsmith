@@ -32,7 +32,7 @@ A logger turns a call into a structured **Record** containing a level, message, 
 logsmith exposes separate entrypoints for platform-independent logging and native destinations:
 
 - `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `TimerLogger` with named timer operations and `TimeSource` implementations, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
-- `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, and terminal themes and capability types. Existing native applications keep this import unchanged.
+- `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, and terminal themes and capability types. Existing native applications keep this import unchanged.
 - `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
 
 ```dart
@@ -48,6 +48,25 @@ void main() {
 ```
 
 `IsolateIdentity` is portable immutable data. Capturing the current isolate remains a native capability: `IsolateIdentity.capture()` keeps native VM behavior and throws `UnsupportedError` on platforms without isolate support. Adapter fallback diagnostics write to native stderr where available and fall back to portable `print` otherwise. Browser runtime compatibility is not claimed here; it requires separate runtime verification. See [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md).
+
+## Environment capture
+
+Environment bridging converts foreign output inside an explicitly scoped dynamic region into ordinary records. `PrintCapture` captures Dart `print` output and is portable. `StdioCapture` captures native `dart:io` `stdout`/`stderr` writes, and `EnvironmentCapture` composes both in one scope; both are native-only and exported only from `package:logsmith/logsmith.dart`. Redirection is the default; `tee: true` forwards raw output after conversion. See [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md).
+
+```dart
+import 'dart:io';
+import 'package:logsmith/logsmith.dart';
+
+void main() {
+  final log = TerminalLogger.singleLine(name: 'legacy');
+
+  EnvironmentCapture.run(log, () {
+    print('legacy print');
+    stdout.writeln('legacy stdout');
+    stderr.writeln('legacy stderr');
+  });
+}
+```
 
 ## Terminal logging
 
@@ -228,7 +247,7 @@ controller.resume(); // Replays buffered records in order.
 await log.close();
 ```
 
-Filtering is inclusive and numeric, `enabled = false` suppresses every event including fatal, and paused events are validated and snapshotted into a bounded buffer (default 1024, oldest-drop overflow) whose records are re-evaluated at replay time and delivered with replay-time timestamps. `controller.counters` exposes immutable `filtered`, `replayDropped`, `replayed`, and `coalesced` snapshots, and optional `onFiltered`, `onReplayDropped`, `onReplayed`, and `onCoalesced` hooks observe individual decisions with failures contained. `withAttrs` derivatives share the same controller and replay state, while independent compositions can use independent controllers. Repeat coalescing is configured through `controller.repeatPolicy` with a `RepeatCoalescingPolicy` and is disabled by default. See [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md).
+Filtering is inclusive and numeric, `enabled = false` suppresses every event including fatal, and paused events are validated and snapshotted into a bounded buffer (default 1024, oldest-drop overflow) whose records are re-evaluated at replay time and delivered with replay-time timestamps. `controller.counters` exposes immutable `filtered`, `replayDropped`, `replayed`, and `coalesced` snapshots, and optional `onFiltered`, `onReplayDropped`, `onReplayed`, and `onCoalesced` hooks observe individual decisions with failures contained. `withAttrs` derivatives share the same controller, replay state, and repeat-burst state, while independent compositions can use independent controllers. Repeat coalescing is configured through `controller.repeatPolicy` with a `RepeatCoalescingPolicy` and is disabled by default; it suppresses consecutive repeats beyond a pass-through allowance within a sliding inactivity window and emits one structured `logsmith.repeat` summary when each burst ends. See [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md).
 
 ## Try the examples
 

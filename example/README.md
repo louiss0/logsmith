@@ -22,11 +22,11 @@ dart run example/terminal_logger.dart
 | `callback_logger.dart` | `CallbackLogger` | Exporting immutable `Record` values to application code for metrics and warning/error alerting. |
 | `custom_logger.dart` | custom `Logger` | Controlled inheritance: a filtering logger that wraps another logger and only forwards warning-or-more-severe events. |
 | `portable_core.dart` | `CallbackLogger`, `CompositeLogger`, `AsyncLogger`, `SilentLogger` | The portable `logsmith_core.dart` import: composition and record capture without native destinations, plus portable serialization from `serialization.dart`. |
-| `environment_capture.dart` | `PrintCapture` | Scoped environment bridging: converting Dart `print` output into structured records, redirect versus tee, and printing outside the capture region. |
+| `environment_capture.dart` | `PrintCapture`, `StdioCapture`, `EnvironmentCapture` | Scoped environment bridging: converting Dart `print` output, native `stdout`/`stderr` writes, and combined print plus stdio output into structured records; redirect versus tee, async capture, and output outside the capture region. |
 | `sink_logger.dart` | `SinkLogger` | Explicit primary/error `StringSink` routing in the portable core, compact JSON framing, custom serializer injection, an all-primary null threshold, and derived persistent attrs. |
 | `manual_time_source.dart` | `SystemTimeSource`, `ManualTimeSource` | Injectable monotonic time and cancellable single-shot scheduling: real platform timers in production and deterministic time advancement for timer and repeat-coalescing tests. |
 | `timers.dart` | `TimerLogger`, `TimerHandle` | Named timer lifecycle records with deterministic manual time: handle-based success, explicit cancellation, label convenience, failure metadata, and compact terminal duration rendering. |
-| `runtime_controller.dart` | `RuntimeController`, `ControlledLogger` | Explicit runtime control: numeric minimum-level filtering, the disabled state, pause with bounded replay and oldest-drop overflow, replay-time controls and timestamps, counters and hooks, and placement around async and composite loggers. |
+| `runtime_controller.dart` | `RuntimeController`, `ControlledLogger`, `RepeatCoalescingPolicy` | Explicit runtime control: numeric minimum-level filtering, the disabled state, pause with bounded replay and oldest-drop overflow, replay-time controls and timestamps, repeat coalescing with deterministic `ManualTimeSource` windows and structured `logsmith.repeat` summaries, counters and hooks, and placement around async and composite loggers. |
 
 Run any one of them directly, for example:
 
@@ -62,7 +62,7 @@ Recipe packages are added under one directory per family:
 
 | Family | Dependency lane | Recipe package |
 | --- | --- | --- |
-| HTTP client (`package:http`) | exact `http: 1.7.0` | `recipes/http/` |
+| HTTP client (`package:http`) | exact `http: 1.7.0` | [`recipes/http/`](recipes/http/README.md) |
 | Dio | exact `dio: 5.11.1` | `recipes/dio/` |
 | Bloc | exact `bloc: 9.2.2` | `recipes/bloc/` |
 | Riverpod | exact `riverpod: 3.5.0` | `recipes/riverpod/` |
@@ -75,6 +75,7 @@ example/recipes/
   shared/
     debug_payload_encoder.dart
     debug_payload_encoder_example.dart
+    http_recipe_support.dart
   <family>/
     pubspec.yaml                 # exact-version recipe package
     lib/                         # copyable recipe source
@@ -122,6 +123,93 @@ Run the compile-checked encoder example and tests from the repository root:
 ```sh
 dart run example/recipes/shared/debug_payload_encoder_example.dart
 dart test test/recipes/debug_payload_encoder_test.dart
+```
+
+### HTTP client recipes (`package:http`)
+
+[`recipes/http/`](recipes/http/README.md) is the compile-checked
+`package:http` recipe package, tested against exact `http: 1.7.0`. It contains
+two distinct documented variants that share one passive `BaseClient` wrapper
+and one nested `http` schema:
+
+| Variant | Class | Records |
+| --- | --- | --- |
+| Normal | `LoggingHttpClient` | Metadata-only compact terminal operation summaries. |
+| Debug | `DebugLoggingHttpClient` | Same metadata plus bounded/redacted previews of already materialized simple request bodies and caller-sanitized error message previews. |
+
+Both variants compose explicitly around an application-supplied `http.Client`
+(not `runWithClient`), inherit the normal convenience methods, delegate
+`close()`, and emit one compact terminal summary per observed `send` invocation
+instead of start/headers/body/finished lifecycle streams. The terminal summary
+is emitted when the response body stream completes, errors, or is cancelled, or
+immediately when `send` fails before headers; unconsumed bodies are never
+drained and produce no record.
+
+```dart
+import 'package:http/http.dart' as http;
+import 'package:logsmith/logsmith.dart';
+import 'package:logsmith_recipe_http/logsmith_recipe_http.dart';
+
+final log = TerminalLogger.singleLine(name: 'http');
+final client = LoggingHttpClient(
+  http.Client(),
+  logger: log,
+  clientName: 'orders-api',
+  // optional: metadataResolver, operationIdGenerator, filter, onError, timeSource
+);
+final response = await client.get(Uri.parse('https://api.example.com/items'));
+client.close();
+```
+
+The shared policy lives in
+[`recipes/shared/http_recipe_support.dart`](recipes/shared/http_recipe_support.dart)
+and is copied into the recipe package (and later the Dio recipe package); it is
+not exported from `package:logsmith`. Both variants implement the shared
+policy:
+
+- Nested `http` attrs use stable snake_case keys: top-level `client`,
+  `operation_id`, `attempt_id`, `attempt`, `method`, `scheme`, `host`, `port`,
+  `path`, `query_keys`, `status`, `outcome`, `duration_ms`, `headers_ms`,
+  `body_ms`, and nested `request`, `response`, `retry`, `redirect`, `error`.
+  Normal records omit user-info, query values, raw headers,
+  authorization/cookie material, raw error messages, arbitrary extra fields,
+  and bodies.
+- Fixed outcomes are `success`, `client_status`, `server_status`,
+  `transport_error`, `timeout`, `cancelled`, and `unknown`. Status
+  classification is status-class-first (below 400 success, 400–499 client
+  status, 500–599 server status). Timeout and cancellation require typed
+  evidence (`TimeoutException`, `RequestAbortedException`, a fired `Abortable`
+  trigger) or explicit caller metadata; exception messages are never parsed.
+  Severity maps success to `info`, client status and cancelled to `warning`, and
+  server status, transport error, timeout, and unknown to `error`.
+- Timing uses an injectable logsmith `TimeSource` (default
+  `SystemTimeSource`). Unobservable phases are absent rather than zero or
+  fabricated. Redirects are initial/final sanitized metadata only when the
+  response exposes a final URL; hop counts and per-hop logging are not
+  promised.
+- Operation IDs are opaque generated values with caller override and injectable
+  generation. Attempt identity appears only when caller metadata explicitly
+  supplies it from a composition that genuinely exposes attempts; the recipe
+  never fabricates retry attempts.
+- Filtering is a synchronous `HttpLogFacts` predicate evaluated before
+  serialization or body preview work and defaults to allow-all. Filtering,
+  ID/metadata/timing, preview, sanitization, serialization, and logging
+  failures are contained and reported through the optional `onError` hook;
+  they never alter the network operation or mask the original result or error.
+- The debug variant previews only already materialized simple request bodies
+  through the shared conservative `DebugPayloadEncoder` (bounded, recursively
+  redacted JSON/form maps, bounded strings, bounded base64 bytes). It never
+  consumes `StreamedRequest`, `MultipartRequest`, or `StreamedResponse` streams
+  and includes `message_preview` only through a caller-supplied sanitizer.
+
+Recipe tests use controlled in-process fake `http.Client` implementations and
+make no external network calls:
+
+```sh
+cd example/recipes/http
+dart pub get
+dart analyze
+dart test
 ```
 
 ### Dependency lanes and verification
@@ -232,6 +320,7 @@ Flutter are not required. Recipe details live in
 - By default, terminal and machine loggers route warnings and more severe events to stderr. Pass `stderrThreshold: null` where stdout-only behavior is required. `SinkLogger` mirrors that default routing to a caller-supplied error sink; pass `errorThreshold: null` for all-primary output.
 - `FileLogger`, `CompositeLogger`, and `AsyncLogger` expose lifecycle behavior. Use `flush()`/`close()` at correctness-sensitive shutdown boundaries; closing an async logger also closes its inner logger when supported.
 - `SilentLogger` still validates and accepts events, but writes nothing. This makes it useful when logging is optional rather than when output merely needs filtering.
+- Environment capture is explicit scoped composition. `PrintCapture` is portable; `StdioCapture` and `EnvironmentCapture` are native-only and exported only from `package:logsmith/logsmith.dart`. Capture never flushes or closes the destination logger or the real process streams, and nested scopes are innermost-wins.
 
 ## Other files in this directory
 
