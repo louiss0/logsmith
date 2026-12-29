@@ -14,6 +14,7 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
 - [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md)
+- [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
 - [Environment capture](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/environment-capture.md)
 - [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md)
@@ -29,7 +30,7 @@ A logger turns a call into a structured **Record** containing a level, message, 
 
 logsmith exposes separate entrypoints for platform-independent logging and native destinations:
 
-- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
+- `package:logsmith/logsmith_core.dart` — the portable core: `Logger`, `Record`, `Level`, `IsolateIdentity` data, the composition adapters (`CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`), `SinkLogger`, `TimerLogger` with named timer operations and `TimeSource` implementations, `PrintCapture`, and the abstract `RecordSerializer` seam. Import this when application code does not need native destinations.
 - `package:logsmith/logsmith.dart` — the native-oriented superset: the portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, and terminal themes and capability types. Existing native applications keep this import unchanged.
 - `package:logsmith/serialization.dart` — portable concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace) and the machine-schema conversion.
 
@@ -148,6 +149,28 @@ void main() {
 ```
 
 Pass `errorThreshold: null` to route everything to the primary sink, or supply any `RecordSerializer` to replace the default JSON framing. Serialization and sink write failures are contained and reported through `onError` or the portable fallback diagnostic path. See [Portable sink output](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/sink.md).
+
+## Timers
+
+`TimerLogger` wraps any logger with named timer measurement. Lifecycle records carry `logsmith.timer` identity, outcome, and typed duration, and ending or cancelling computes the duration before delivery so asynchronous delivery cannot change it.
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final log = TimerLogger(CallbackLogger((record) {
+    // Handle ordinary and timer lifecycle records.
+  }, name: 'checkout'));
+
+  final handle = log.startTimer('load', attrs: {'route': '/orders'});
+  handle.end(attrs: {'rows': 3});
+
+  log.startTimer('sync');
+  log.cancelTimer('sync', attrs: {'reason': 'superseded'});
+}
+```
+
+Inject `ManualTimeSource` for deterministic tests; `SystemTimeSource` is the default. Terminal text renders durations compactly (`842µs`, `12.5ms`, `1.4s`, `2m 3s`), while structured formats keep integer microseconds. See [Timers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/timers.md).
 
 ## Combining and adapting loggers
 
