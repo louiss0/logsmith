@@ -10,6 +10,10 @@
 /// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
 ///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
 ///   logging.
+/// - [RuntimeController], [ControlledLogger], [RepeatCoalescingPolicy], and
+///   [RuntimeControlCounters] provide explicit runtime control: numeric
+///   minimum-level filtering, disabled delivery, pause with bounded replay,
+///   repeat coalescing configuration, counters, and optional hooks.
 /// - [SinkLogger] writes complete serialized frames to caller-supplied primary
 ///   and error text sinks with severity-aware routing.
 /// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
@@ -22,6 +26,10 @@
 ///   [ManualTimeSource] provide the monotonic clock and single-shot cancellable
 ///   scheduling capability shared by timers and runtime repeat coalescing.
 ///   Time sources do not own wall-clock `Record.time`.
+/// - [TimerLogger], [TimerHandle], and [TimerOperations] add named timer
+///   measurement around any logger. Timer capability is not part of the base
+///   [Logger] interface; timer operations throw a documented [StateError] on
+///   pipelines with no timer capability.
 ///
 /// Native-oriented destinations such as `TerminalLogger`, `MachineLogger`,
 /// and `FileLogger`, terminal themes and capability types, and native
@@ -44,5 +52,7 @@ export 'src/v2/logger.dart';
 export 'src/v2/print_capture.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';
+export 'src/v2/runtime_control.dart';
 export 'src/v2/sink_logger.dart';
 export 'src/v2/time_source.dart';
+export 'src/v2/timers.dart' show TimerHandle, TimerLogger, TimerOperations;

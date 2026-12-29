@@ -6,7 +6,7 @@ logsmith separates its platform-independent logging core from native-oriented de
 
 | Import | Scope | Contents |
 | --- | --- | --- |
-| `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, `SinkLogger`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
+| `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, `SinkLogger`, `TimerLogger` with `TimerHandle` and timer operations, `TimeSource` with `SystemTimeSource`/`ManualTimeSource`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
 | `package:logsmith/logsmith.dart` | Native superset | The portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, terminal themes, and terminal capability types. |
 | `package:logsmith/serialization.dart` | Portable serialization | Concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace), `FileTextLayout`, `LogfmtNewlineMode`, and `machineRecordToValueTree`. |
 

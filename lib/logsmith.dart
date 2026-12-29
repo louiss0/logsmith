@@ -8,9 +8,10 @@
 /// - [MachineLogger] writes explicit JSON or logfmt for machine consumers.
 /// - [FileLogger] writes complete event frames to JSON, text, logfmt, YAML,
 ///   TOML, or Mace artifacts.
-/// - [CompositeLogger], [AsyncLogger], [CallbackLogger], [SilentLogger], and
-///   [SinkLogger] cover fan-out, bounded asynchronous delivery, custom output,
-///   disabled logging, and caller-supplied text sinks.
+/// - [CompositeLogger], [AsyncLogger], [CallbackLogger], [SilentLogger],
+///   [SinkLogger], and [TimerLogger] cover fan-out, bounded asynchronous
+///   delivery, custom output, disabled logging, caller-supplied text sinks,
+///   and named timer measurement.
 /// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
 ///   region into ordinary records.
 /// - [StdioCapture] and [EnvironmentCapture] are native-only scoped capture

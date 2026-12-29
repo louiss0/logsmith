@@ -43,6 +43,14 @@ void main() {
         expect(StdioCapture.run(silent, () => 1), 1);
         expect(EnvironmentCapture.run(silent, () => 2), 2);
 
+        final timed = TimerLogger(
+          CallbackLogger((_) {}, name: 'timed'),
+          timeSource: ManualTimeSource(),
+        );
+        final TimerHandle handle = timed.startTimer('load');
+        handle.end();
+        expect(handle, isA<TimerHandle>());
+
         final constructorTearOffs = <Object>[
           TerminalLogger.singleLine,
           TerminalLogger.multiline,
@@ -56,8 +64,9 @@ void main() {
           FileLogger.toml,
           FileLogger.mace,
           SinkLogger.new,
+          TimerLogger.new,
         ];
-        expect(constructorTearOffs, hasLength(12));
+        expect(constructorTearOffs, hasLength(13));
 
         expect(Level.success.value, 0);
         expect(const Level.custom(2, 'NOTICE').name, 'NOTICE');
