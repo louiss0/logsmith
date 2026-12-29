@@ -78,8 +78,9 @@ void main() {
       final machine = File('docs/use-cases/machine.md');
       final file = File('docs/use-cases/file.md');
       final composition = File('docs/use-cases/composition-custom.md');
+      final platform = File('docs/use-cases/platform.md');
 
-      for (final guide in [terminal, machine, file, composition]) {
+      for (final guide in [terminal, machine, file, composition, platform]) {
         expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
       }
 
@@ -140,6 +141,22 @@ void main() {
       ]) {
         expect(compositionText, contains(phrase));
       }
+
+      final platformText = platform.readAsStringSync();
+      for (final phrase in [
+        'logsmith_core.dart',
+        'logsmith.dart',
+        'serialization.dart',
+        'IsolateIdentity.capture',
+        'UnsupportedError',
+        'stderr',
+        'print',
+        'dart:io',
+        'dart:isolate',
+        'not a browser support claim',
+      ]) {
+        expect(platformText, contains(phrase));
+      }
     });
 
     test('README links the migration guide and use-case guides', () {
@@ -150,6 +167,7 @@ void main() {
         'docs/use-cases/machine.md',
         'docs/use-cases/file.md',
         'docs/use-cases/composition-custom.md',
+        'docs/use-cases/platform.md',
       ]) {
         expect(readme, contains(link));
       }
@@ -291,6 +309,7 @@ void main() {
           'example/async_logger.dart',
           'example/callback_logger.dart',
           'example/custom_logger.dart',
+          'example/portable_core.dart',
         ];
         for (final path in examples) {
           expect(File(path).existsSync(), isTrue, reason: '$path must exist');

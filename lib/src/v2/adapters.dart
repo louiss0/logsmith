@@ -1,33 +1,14 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
 
 import '../attr.dart';
 import '../level.dart';
+import 'fallback_diagnostics.dart';
 import 'logger.dart';
 import 'logger_core.dart';
 import 'record.dart';
 
-final _diagnosticSinkKey = Object();
-
-/// Runs [body] with adapter fallback diagnostics redirected to a test sink.
-///
-/// This is an internal test seam: adapter fallback diagnostics normally go to
-/// stderr, and that destination is not part of the public logging interface.
-R runWithAdapterDiagnosticSink<R>({
-  required StringSink diagnosticSink,
-  required R Function() body,
-}) => runZoned(body, zoneValues: {_diagnosticSinkKey: diagnosticSink});
-
-void _writeFallbackDiagnostic(String message) {
-  final zoned = Zone.current[_diagnosticSinkKey];
-  final target = zoned is StringSink ? zoned : stderr;
-  try {
-    target.writeln(message);
-  } catch (_) {
-    // Output failures never escape the logging call.
-  }
-}
+export 'fallback_diagnostics.dart' show runWithAdapterDiagnosticSink;
 
 /// Called when asynchronous delivery fails or an event is dropped.
 ///
@@ -46,14 +27,14 @@ void _reportAsyncFailure(
     try {
       hook(error, stackTrace);
     } catch (hookError) {
-      _writeFallbackDiagnostic(
+      writeFallbackDiagnostic(
         'logsmith: async output failed: $error; '
         'onError hook failed: $hookError',
       );
     }
     return;
   }
-  _writeFallbackDiagnostic('logsmith: async output failed: $error');
+  writeFallbackDiagnostic('logsmith: async output failed: $error');
 }
 
 final class _AsyncLogEvent {
@@ -258,14 +239,14 @@ void _reportCallbackFailure(
     try {
       hook(error, stackTrace);
     } catch (hookError) {
-      _writeFallbackDiagnostic(
+      writeFallbackDiagnostic(
         'logsmith: callback output failed: $error; '
         'onError hook failed: $hookError',
       );
     }
     return;
   }
-  _writeFallbackDiagnostic('logsmith: callback output failed: $error');
+  writeFallbackDiagnostic('logsmith: callback output failed: $error');
 }
 
 /// A null-object logger that validates events without producing output.
@@ -437,7 +418,7 @@ final class CompositeLogger extends Logger {
           stackTrace: effectiveStackTrace,
         );
       } catch (failure) {
-        _writeFallbackDiagnostic(
+        writeFallbackDiagnostic(
           'logsmith: composite child output failed: $failure',
         );
       }
