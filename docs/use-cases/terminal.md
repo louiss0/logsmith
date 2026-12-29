@@ -84,6 +84,25 @@ Precedence is:
 zone attrs < earlier persistent attrs < later withAttrs attrs < call-site attrs
 ```
 
+Every layer uses the same deep recursive merge rules. When both sides of a
+collision are maps they merge recursively; scalar values and explicit nulls
+replace earlier values, and a collision between a map and a non-map keeps the
+later value. An explicit null stays distinct from an absent key.
+
+```dart
+final log = TerminalLogger.singleLine().withAttrs({
+  'db': {'host': 'db.internal', 'port': 5432},
+});
+log.info('query', attrs: {
+  'db': {'port': 6000},
+});
+// v3 attrs: db.host=db.internal db.port=6000
+// v2 replaced the whole `db` map with {'port': 6000}.
+```
+
+See `example/migration/deep_attr_merging.dart` for a runnable version of this
+behavior change.
+
 `zoneAttrs` maps output attr names to zone keys:
 
 ```dart

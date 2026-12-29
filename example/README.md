@@ -22,6 +22,7 @@ dart run example/terminal_logger.dart
 | `callback_logger.dart` | `CallbackLogger` | Exporting immutable `Record` values to application code for metrics and warning/error alerting. |
 | `custom_logger.dart` | custom `Logger` | Controlled inheritance: a filtering logger that wraps another logger and only forwards warning-or-more-severe events. |
 | `portable_core.dart` | `CallbackLogger`, `CompositeLogger`, `AsyncLogger`, `SilentLogger` | The portable `logsmith_core.dart` import: composition and record capture without native destinations, plus portable serialization from `serialization.dart`. |
+| `manual_time_source.dart` | `SystemTimeSource`, `ManualTimeSource` | Injectable monotonic time and cancellable single-shot scheduling: real platform timers in production and deterministic time advancement for timer and repeat-coalescing tests. |
 
 Run any one of them directly, for example:
 
@@ -160,7 +161,7 @@ separate job.
 ## Other files in this directory
 
 - `logsmith_example.dart` is a compact API tour combining several destinations.
-- `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md`.
+- `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md` plus `deep_attr_merging.dart`, which shows the v2-to-v3 nested attr collision behavior change.
 - `recipes/` contains the shared debug payload encoder and the copyable integration recipe packages described above.
 - `prototype_border_themes.dart` is a design prototype for comparing boxed-border glyphs, not a recommended application pattern.
 

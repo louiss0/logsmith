@@ -13,6 +13,10 @@
 /// - [RecordSerializer] is the abstract serialization seam used by portable
 ///   sink output. Concrete serializers remain documented through
 ///   `package:logsmith/serialization.dart`.
+/// - [TimeSource], [ScheduledCallback], [SystemTimeSource], and
+///   [ManualTimeSource] provide the monotonic clock and single-shot cancellable
+///   scheduling capability shared by timers and runtime repeat coalescing.
+///   Time sources do not own wall-clock `Record.time`.
 ///
 /// Native-oriented destinations such as `TerminalLogger`, `MachineLogger`,
 /// and `FileLogger`, terminal themes and capability types, and native
@@ -33,3 +37,4 @@ export 'src/v2/adapters.dart'
 export 'src/v2/logger.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';
+export 'src/v2/time_source.dart';
