@@ -45,6 +45,106 @@ The examples create the output directory before constructing a `FileLogger`; `Fi
 
 `file_logger.dart` uses a deliberately small rotation cap so several numbered backup files are produced. Production applications should choose much larger size limits or time-based policies such as `FileRotation.time` and `FileRotation.sizeAndTime`.
 
+## Integration recipes
+
+This README is the canonical documentation surface for logsmith integration
+recipes. Recipe code lives under `example/recipes/` as copyable, compile-checked
+packages rather than published integration packages or fragile prose snippets.
+Core `logsmith` keeps no integration-specific dependencies; recipe dependencies
+live only in the recipe package pubspecs described below.
+
+Recipe packages are added under one directory per family:
+
+| Family | Dependency lane | Recipe package |
+| --- | --- | --- |
+| HTTP client (`package:http`) | exact `http: 1.7.0` | `recipes/http/` |
+| Dio | exact `dio: 5.11.1` | `recipes/dio/` |
+| Bloc | exact `bloc: 9.2.2` | `recipes/bloc/` |
+| Riverpod | exact `riverpod: 3.5.0` | `recipes/riverpod/` |
+| Sentry | floating major lanes `sentry: ^9.30.2` and `sentry: ^10.10.0` | `recipes/sentry/` with `lanes/v9/` and `lanes/v10/` |
+
+The shared recipe layout is:
+
+```text
+example/recipes/
+  shared/
+    debug_payload_encoder.dart
+    debug_payload_encoder_example.dart
+  <family>/
+    pubspec.yaml                 # exact-version recipe package
+    lib/                         # copyable recipe source
+    test/                        # controlled in-process tests, no network
+    lanes/<lane>/pubspec.yaml    # optional floating dependency lanes
+```
+
+### Shared debug payload encoder
+
+`recipes/shared/debug_payload_encoder.dart` is an example-private utility that
+debug recipes copy alongside their recipe code. It is not exported from
+`package:logsmith`, is not public core API, and is not a general object
+serializer. It handles only already materialized simple values and never calls
+`toString()` on custom objects.
+
+Locked defaults and stable markers:
+
+- depth `4` for nested containers, counting the root container as depth `1`;
+- `32` entries per map or iterable, including any truncation marker;
+- `1024` characters per string, including the truncation marker;
+- `1024` bytes per binary payload preview;
+- markers `<truncated>`, `<cycle>`, and `<redacted>`.
+
+The encoder snapshots maps and iterables synchronously, protects against cycles
+on the active path, and recursively redacts map values whose keys
+case-insensitively indicate authorization, cookie/set-cookie, token, secret,
+password, credential, or API-key material. Custom objects become type-only
+strings such as `'<MyState>'`. Binary `TypedData` and `ByteBuffer` values become
+a bounded map with `type`, `length`, `base64`, and an optional
+`truncated: '<truncated>'` entry. `tryEncode` contains encoding failures so
+recipes can drop optional payload detail while preserving safe metadata.
+
+```dart
+import 'debug_payload_encoder.dart';
+
+const encoder = DebugPayloadEncoder();
+final result = encoder.tryEncode(payload);
+if (result.succeeded) {
+  log.debug('debug payload', attrs: {'payload': result.value});
+}
+```
+
+Run the compile-checked encoder example and tests from the repository root:
+
+```sh
+dart run example/recipes/shared/debug_payload_encoder_example.dart
+dart test test/recipes/debug_payload_encoder_test.dart
+```
+
+### Dependency lanes and verification
+
+Each recipe package owns its dependency constraint in its own `pubspec.yaml`, so
+exact-version recipes (`http`, `dio`, `bloc`, `riverpod`) and Sentry floating
+major lanes never enter the root logsmith `dependencies` or `dev_dependencies`.
+A recipe package with multiple lanes keeps one copyable source and adds
+`lanes/<lane>/pubspec.yaml` packages that depend on the recipe package by path
+plus the lane constraint. Sentry uses `lanes/v9` with `sentry: ^9.30.2` and
+`lanes/v10` with `sentry: ^10.10.0`; each lane records the resolved version
+from its package configuration.
+
+Recipe packages are separate pub packages, so root `dart analyze` excludes
+them; the shared encoder and its example remain covered by root analysis. Run
+all recipe lanes from the repository root with:
+
+```sh
+dart run tool/run_recipe_lanes.dart
+```
+
+The runner discovers recipe packages and their lanes, runs `dart pub get`,
+`dart analyze`, and `dart test` in each, and prints resolved lane versions.
+Tests use controlled in-process fakes and make no external network calls; only
+`dart pub get` resolves dependencies. CI keeps the root `dart pub get`,
+`dart analyze`, and `dart test` workflow and runs the same lane runner in a
+separate job.
+
 ## Behavior worth noticing
 
 - All loggers share the same call pattern: `trace`, `debug`, `info`, `success`, `warning`, `error`, and `fatal` forward to the primitive `log` method.
@@ -61,6 +161,7 @@ The examples create the output directory before constructing a `FileLogger`; `Fi
 
 - `logsmith_example.dart` is a compact API tour combining several destinations.
 - `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md`.
+- `recipes/` contains the shared debug payload encoder and the copyable integration recipe packages described above.
 - `prototype_border_themes.dart` is a design prototype for comparing boxed-border glyphs, not a recommended application pattern.
 
 The examples are analyzed as Dart code. After changing them, verify them with:
