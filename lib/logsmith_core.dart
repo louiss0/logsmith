@@ -1,0 +1,35 @@
+/// logsmith portable core — platform-independent structured logging.
+///
+/// Import this library when application code needs the portable event model
+/// and composition capabilities without native destinations:
+///
+/// - [Logger], [Record], [Level], and [IsolateIdentity] form the portable
+///   event model. [IsolateIdentity] is portable immutable data; capturing the
+///   current isolate is a native capability and throws [UnsupportedError] on
+///   platforms without isolate support.
+/// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
+///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
+///   logging.
+/// - [RecordSerializer] is the abstract serialization seam used by portable
+///   sink output. Concrete serializers remain documented through
+///   `package:logsmith/serialization.dart`.
+///
+/// Native-oriented destinations such as `TerminalLogger`, `MachineLogger`,
+/// and `FileLogger`, terminal themes and capability types, and native
+/// environment capture are available from the superset import
+/// `package:logsmith/logsmith.dart`.
+library;
+
+export 'src/isolate_identity.dart';
+export 'src/level.dart';
+export 'src/v2/adapters.dart'
+    show
+        AsyncErrorHandler,
+        AsyncLogger,
+        CallbackErrorHandler,
+        CallbackLogger,
+        CompositeLogger,
+        SilentLogger;
+export 'src/v2/logger.dart';
+export 'src/v2/record.dart';
+export 'src/v2/record_serializer.dart';
