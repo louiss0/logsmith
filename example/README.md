@@ -61,7 +61,7 @@ The examples create the output directory before constructing a `FileLogger`; `Fi
 ## Other files in this directory
 
 - `logsmith_example.dart` is a compact API tour combining several destinations.
-- `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md`.
+- `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md` plus `deep_attr_merging.dart`, which shows the v2-to-v3 nested attr collision behavior change.
 - `prototype_border_themes.dart` is a design prototype for comparing boxed-border glyphs, not a recommended application pattern.
 
 The examples are analyzed as Dart code. After changing them, verify them with:

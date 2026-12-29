@@ -714,6 +714,26 @@ void main() {
       expect(output, isNot(contains('chain=early')));
     });
 
+    test('flattens deeply merged nested attrs from colliding layers', () {
+      final captured = captureTerminalOutput(() {
+        TerminalLogger.singleLine(stderrThreshold: null)
+            .withAttrs({
+              'db': {'host': 'db.internal', 'port': 5432},
+            })
+            .info(
+              'query',
+              attrs: {
+                'db': {'port': 6000},
+              },
+            );
+      });
+
+      final output = stripAnsi(captured.stdout.text);
+      expect(output, contains('db.host=db.internal'));
+      expect(output, contains('db.port=6000'));
+      expect(output, isNot(contains('db.port=5432')));
+    });
+
     test(
       'withAttrs preserves rendering kind and constructor configuration',
       () {

@@ -360,6 +360,42 @@ void main() {
       });
     });
 
+    test('deeply merges colliding nested maps in emitted JSON attrs', () {
+      final stdout = RecordingSink();
+      final stderr = RecordingSink();
+
+      runWithMachineLoggerSinks(
+        stdoutSink: stdout,
+        stderrSink: stderr,
+        body: () {
+          MachineLogger(stderrThreshold: null)
+              .withAttrs({
+                'db': {
+                  'host': 'db.internal',
+                  'pool': {'min': 1, 'max': 8},
+                },
+              })
+              .info(
+                'query',
+                attrs: {
+                  'db': {
+                    'pool': {'max': 16},
+                  },
+                },
+              );
+        },
+      );
+
+      expect(stderr.writes, isEmpty);
+      final decoded = jsonDecode(stdout.writes.single) as Map<String, Object?>;
+      expect(decoded['attrs'], {
+        'db': {
+          'host': 'db.internal',
+          'pool': {'min': 1, 'max': 16},
+        },
+      });
+    });
+
     test(
       'contains output failures and reports a fallback diagnostic to stderr',
       () {

@@ -138,7 +138,7 @@ Controlled inheritance is the deepest custom extension seam, and with that depth
 
 - validate, normalize, and snapshot attrs at both `log` and `withAttrs` boundaries;
 - preserve explicit null attr values;
-- apply zone attrs, earlier persistent attrs, later `withAttrs` attrs, and call-site attrs in that precedence order when those features are supported;
+- apply zone attrs, earlier persistent attrs, later `withAttrs` attrs, and call-site attrs in that precedence order when those features are supported, merging colliding maps recursively and replacing earlier values for scalars, explicit nulls, and mixed map/non-map collisions;
 - capture `StackTrace.current` when an error is supplied without a stack trace;
 - contain destination failures instead of letting them escape `log`;
 - preserve implementation-specific configuration and shared resources in `withAttrs`;
