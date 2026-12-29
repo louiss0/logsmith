@@ -40,7 +40,7 @@ static T run<T>(
 
 - Each `print` call becomes one record delivered synchronously at the print boundary, before any later delivery stage.
 - The default severity is `Level.info`. Pass `severity` to classify every captured line differently, for example `Level.warning`.
-- Source identity is recorded in the `logsmith.capture.source` attr with the value `print`.
+- Source identity lives at the logical path `logsmith.capture.source` with the value `print`, nested under the reserved `logsmith` map as `{'logsmith': {'capture': {'source': 'print'}}}`. Grouping wrappers keep top-level `logsmith` structure top-level, so captured records remain correctly attributed through grouped loggers, and caller attrs cannot overwrite the reserved capture payload.
 - Captured records are ordinary records: destination derivation with `withAttrs`, composition adapters, and any later filtering, pause/replay, coalescing, or async delivery apply unchanged.
 - Message content is the exact string passed to `print`. Dart's `print` forwards its argument to the zone print hook without adding a terminator, so print capture does not strip characters. A blank `print('')` produces an empty message. Embedded newlines, leading and trailing whitespace, ANSI sequences, and control characters are preserved; nothing is sanitized, trimmed, or normalized. A newline supplied inside the argument stays in the message, and `print('line one\nline two')` is one record with an embedded newline rather than two records.
 - Removing writeln-style line terminators belongs to the native stdio capture plane, not to print capture.
@@ -61,7 +61,7 @@ static T run<T>(
 
 - Output produced while emitting a captured record is recursion-protected. Print output from the destination logger or an error hook is not captured again; it bypasses capture and is forwarded through the parent print path where possible. The guard is shared across nested capture scopes so an outer bridge does not immediately recapture output emitted by an inner bridge.
 - Conversion and destination failures never propagate back through `print`. A failing destination does not break the printing application code.
-- Pass `onError` to observe failures. The `CaptureErrorHandler` receives the error and stack trace and runs on the print call path, so it should return quickly. Exceptions thrown by the hook are contained.
+- Pass the optional additive `onError` hook to observe failures. The `CaptureErrorHandler` receives the error and stack trace and runs on the print call path, so it should return quickly. Exceptions thrown by the hook are contained.
 - Without an error hook, failures are reported through guarded fallback diagnostics: native stderr where available and portable `print` otherwise. Fallback diagnostics are guarded against recapture.
 
 ## Native stdio capture
@@ -99,7 +99,7 @@ static T run<T>(
 
 - `StdioCapture` is write/chunk-oriented. Each string write (`write`, `writeln`, `writeAll`, `writeCharCode`) and each byte chunk added with `add` or `addStream` becomes one record delivered synchronously at the write boundary. There is no logical line buffering: a logical line written in several chunks becomes several records, so unterminated output is never delayed or lost.
 - `writeAll` writes its elements and separators as one joined chunk. `addStream` converts each chunk as it arrives and returns the stream-completion future; a source stream error completes that future with the error and stops consuming the stream.
-- Default severities are `stdoutSeverity = Level.info` and `stderrSeverity = Level.warning`. Source identity is recorded in the `logsmith.capture.source` attr with the value `stdout` or `stderr`.
+- Default severities are `stdoutSeverity = Level.info` and `stderrSeverity = Level.warning`. Source identity lives at `logsmith.capture.source` with the value `stdout` or `stderr`, nested under the reserved `logsmith` map as `{'logsmith': {'capture': {'source': 'stdout'}}}` or `{'logsmith': {'capture': {'source': 'stderr'}}}`.
 - String writes are encoded with the stream's current `encoding` and then decoded through the same incremental path as byte additions, so both APIs funnel through equivalent conversion. A string that the current encoding cannot represent fails like a real `Stdout` write.
 - Zero-length raw writes are no-ops: `add([])` and empty `addStream` chunks produce no records. A blank `writeln()` still writes a terminator, so it produces a record with an empty message; `write('')` writes nothing and produces no record.
 - Only the line terminator supplied by `writeln` is removed from the message. Embedded newlines, leading and trailing whitespace, ANSI sequences, and control characters are preserved; nothing is sanitized, trimmed, or normalized.
@@ -119,7 +119,7 @@ static T run<T>(
 - Split construction is canonical: construct a destination logger that should write the real process streams before entering `StdioCapture.run`, and construct foreign objects whose `stdout`/`stderr` reads should be captured inside it. The `stdout` and `stderr` getters are read when they are accessed, so an object that captured a stream in its constructor keeps the stream it saw at construction time. The recursion guard covers the synchronous delivery boundary; asynchronous destination delivery that later writes to a fake stream constructed inside the scope is ordinary foreign output, so construct real-stream destinations before entering capture.
 - Capture applies only in the isolate where it is installed. Applications that spawn isolates must install capture separately in each isolate entry point; a new isolate starts in `Zone.root` with no capture, and cross-isolate aggregation is out of scope.
 - Nested scopes are lexical innermost-wins, exactly like print capture. Output produced while emitting a captured record is recursion-protected and bypasses capture, forwarding onward to the parent stream where possible. The recursion guard is shared across print and stdio capture scopes so an outer bridge does not immediately recapture output emitted by an inner bridge.
-- Conversion and destination failures never propagate back through foreign `stdout` or `stderr` writes. Use `onError` to observe them, or rely on guarded fallback diagnostics; error-hook output is also guarded against recapture.
+- Conversion and destination failures never propagate back through foreign `stdout` or `stderr` writes. Use the optional additive `onError` hook to observe them, or rely on guarded fallback diagnostics; error-hook output is also guarded against recapture.
 - The helper does not flush or close the destination logger and does not close real process streams. Users retain logger lifecycle ownership.
 
 ## Combined native capture
@@ -154,7 +154,7 @@ static T run<T>(
 });
 ```
 
-- Defaults are `printSeverity = Level.info`, `stdoutSeverity = Level.info`, and `stderrSeverity = Level.warning`; source identity is `print`, `stdout`, or `stderr` under `logsmith.capture.source`.
+- Defaults are `printSeverity = Level.info`, `stdoutSeverity = Level.info`, and `stderrSeverity = Level.warning`; source identity is `print`, `stdout`, or `stderr` at `logsmith.capture.source`, nested under the reserved `logsmith` map (`{'logsmith': {'capture': {'source': 'print'}}}` and so on).
 - Redirect is the default. `tee: true` forwards print lines to the parent print delegate and stdio bytes to the parent streams after conversion.
 - The shared recursion guard means destination output on either plane bypasses capture and is forwarded to the parent print path or parent stream, even when the output comes from the other plane.
 - Split construction, per-isolate installation, object-construction timing, innermost-wins nesting, incremental decoding, fake stream behavior, and failure containment follow the print and stdio rules above. `EnvironmentCapture` can be nested with `PrintCapture` and `StdioCapture` in any order.
@@ -164,7 +164,7 @@ static T run<T>(
 - `PrintCapture` is portable. Its zone print hook uses `dart:async` only, and the web-selected portable-core import graph contains no `dart:io` or `dart:isolate`.
 - `StdioCapture` and `EnvironmentCapture` are native-only. They are exported only from `package:logsmith/logsmith.dart` and are not part of `package:logsmith/logsmith_core.dart`; the dependency-boundary check keeps the native stdio capture module out of the web-selected core graph.
 - Print capture covers Dart `print` only. It does not intercept direct `dart:io` `stdout`/`stderr` writes, direct browser `console.*` calls, or embedder-native output. Stdio capture covers Dart's `dart:io` seams only.
-- This is not a browser console destination claim. Browser runtime verification of the portable core is separate evidence from this feature.
+- This is not a browser console destination claim. Portable-core browser behavior tests exist separately, and the narrow `web-compatible` support claim remains pending the required CI matrix.
 
 ## Related guides
 

@@ -450,7 +450,7 @@ void main() {
       final done = log.attrsOfKind('done').single;
       expect(error['error_message_preview'], 'sanitized StateError');
       expect(done['error_message_preview'], 'sanitized StateError');
-      expect('${error}', isNot(contains('secret handler message')));
+      expect('$error', isNot(contains('secret handler message')));
 
       final boundedLog = RecordLog();
       Bloc.observer = LogsmithBlocDebugObserver(

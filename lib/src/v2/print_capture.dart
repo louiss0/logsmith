@@ -15,8 +15,10 @@ import 'logger.dart';
 ///
 /// Each `print` call becomes one record delivered synchronously at the print
 /// boundary to [destination]. Records use [severity] (default [Level.info])
-/// and carry the source identity `logsmith.capture.source` set to `print`.
-/// Dart's `print` passes its argument to the zone print hook without adding a
+/// and carry the source identity at `logsmith.capture.source` set to `print`,
+/// nested under the reserved `logsmith` map as
+/// `{'logsmith': {'capture': {'source': 'print'}}}`. Dart's `print` passes its
+/// argument to the zone print hook without adding a
 /// terminator, so the message is the exact printed string: blank prints become
 /// empty messages and embedded newlines, whitespace, ANSI sequences, and
 /// control characters are preserved without sanitizing or normalization.

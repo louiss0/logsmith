@@ -149,7 +149,7 @@ Terminal text renders scope records with compact breadcrumb paths, depth indenta
 - begin records show `── begin <breadcrumb> ──`;
 - end records show `── end <breadcrumb> · <outcome> · <duration> ──` with adaptive compact duration text;
 - depth indentation adds two spaces per level beyond the root to every rendered line of the record (depth `1` has no indent, depth `2` has two spaces);
-- the reserved `logsmith.scope` payload is not repeated as flattened `logsmith.scope.*` attrs because the breadcrumb, indentation, and marker already carry that identity; other system payloads such as `logsmith.timer` keep their normal flattened terminal rendering.
+- the reserved `logsmith.scope` payload is intentionally not repeated as flattened `logsmith.scope.*` attrs because the breadcrumb, indentation, and marker already carry that identity in the compact append-only presentation; other system payloads such as `logsmith.timer` keep their normal flattened terminal rendering.
 
 Breadcrumbs are the source of truth when asynchronous scopes interleave. Append-only output cannot honestly keep concurrent scopes physically contiguous without buffering or live redraw, so logsmith never draws false tree-contiguity connectors (`├`, `└`, `│`); correct membership takes precedence over contiguous visual grouping. Contiguous live nested blocks remain out of scope for this feature wave.
 
@@ -165,7 +165,7 @@ Scope lifecycle records are ordinary records for level filtering, pause/replay, 
 
 ## Timer capability delegation
 
-`ScopeLogger` implements the internal timer capability seam. When the originating logger is timer-capable, timer operations work through scope loggers:
+`ScopeLogger` delegates the internal timer capability seam. When the originating logger is timer-capable, timer operations work through scope loggers:
 
 - `startTimer`, `endTimer`, `cancelTimer`, `startOperation`, `time`, and `timeAsync` are available on `ScopeLogger`;
 - named timer and scoped operation lifecycle records are emitted through the scope logger, so they carry the scope's existing `logsmith.scope` membership alongside top-level `logsmith.timer` facts;

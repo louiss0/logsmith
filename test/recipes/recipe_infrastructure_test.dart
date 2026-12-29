@@ -93,6 +93,43 @@ void main() {
       );
     });
 
+    test('recipe packages enable the recommended lint set', () {
+      for (final recipe in ['http', 'dio', 'bloc', 'riverpod', 'sentry']) {
+        final options = File('example/recipes/$recipe/analysis_options.yaml');
+        expect(
+          options.existsSync(),
+          isTrue,
+          reason: '$recipe needs an analysis_options.yaml for lane analysis',
+        );
+        expect(
+          options.readAsStringSync(),
+          contains('include: package:lints/recommended.yaml'),
+          reason: '$recipe recipe analysis must enable recommended lints',
+        );
+        final pubspec = loadYaml(
+          File('example/recipes/$recipe/pubspec.yaml').readAsStringSync(),
+        ) as YamlMap;
+        final devDependencies = pubspec['dev_dependencies'] as YamlMap;
+        expect(
+          devDependencies['lints'],
+          '^6.0.0',
+          reason: '$recipe recipe package must declare lints',
+        );
+      }
+      for (final lane in ['v9', 'v10']) {
+        final pubspec = loadYaml(
+          File('example/recipes/sentry/lanes/$lane/pubspec.yaml')
+              .readAsStringSync(),
+        ) as YamlMap;
+        final devDependencies = pubspec['dev_dependencies'] as YamlMap;
+        expect(
+          devDependencies['lints'],
+          '^6.0.0',
+          reason: 'sentry $lane lane must resolve the shared lint include',
+        );
+      }
+    });
+
     test('debug recipe copies match the shared encoder verbatim', () {
       final shared = File('example/recipes/shared/debug_payload_encoder.dart')
           .readAsStringSync();

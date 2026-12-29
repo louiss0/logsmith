@@ -20,7 +20,7 @@ import 'package:logsmith/serialization.dart'; // Portable concrete serializers
 - `package:logsmith/logsmith_core.dart` is the portable core: the event model, composition adapters, runtime control, grouping, visual scopes, timers, time sources, `SinkLogger`, `PrintCapture`, and the abstract `RecordSerializer` seam.
 - `package:logsmith/serialization.dart` remains the portable advanced serializer surface with the concrete serializers and machine-schema conversion.
 
-See [Platform support and portable imports](use-cases/platform.md) for the exact entrypoint contents and the narrow web-compatible claim.
+See [Platform support and portable imports](use-cases/platform.md) for the exact entrypoint contents, the current browser test evidence, and the pending narrow web-compatible claim.
 
 ## Migration tasks
 
@@ -162,7 +162,7 @@ void main() {
 - `PrintCapture` is portable and covers Dart `print` only. It does not intercept direct browser `console.*` calls.
 - `StdioCapture` and `EnvironmentCapture` are native-only and exported only from `logsmith.dart`. They cover Dart `dart:io` `stdout`/`stderr` seams, not `stdin`, files, sockets, or embedder-native output.
 - Redirection is the default; `tee: true` forwards the raw output to the original print or stdio path after conversion.
-- Captured source identity lives at `logsmith.capture.source` with `print`, `stdout`, or `stderr`.
+- Captured source identity lives at the logical path `logsmith.capture.source` with `print`, `stdout`, or `stderr`, nested under the reserved `logsmith` map as `{'logsmith': {'capture': {'source': 'print'}}}`. Grouping wrappers keep the reserved capture payload top-level.
 - Nested scopes are lexical innermost-wins, capture is per-isolate, and capture-emission output is recursion-protected so destination or hook failures never propagate back through foreign writes.
 - Construct real-stream destination loggers before entering `StdioCapture.run` and foreign objects inside it when their stream reads should be captured.
 - Capture never flushes or closes the destination logger or the real process streams.
@@ -221,7 +221,7 @@ See [Timers](use-cases/timers.md), [Visual scopes](use-cases/scopes.md), [Struct
 ## Support claims
 
 - Existing native VM platform support remains.
-- `package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` are web-compatible: the portable core and record serialization are verified in browser JavaScript and Wasm runtimes by the `browser_test/` suite. CI configures that suite in Chrome on Ubuntu with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`.
+- Browser behavior tests for `package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` exist under `browser_test/` and passed locally in Microsoft Edge (Chromium) on Windows under `dart2js` and `dart2wasm`. The required Chrome-on-Ubuntu matrix (Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`) is configured in `.github/workflows/ci.yml` but has not been executed in this environment, so the narrow `web-compatible` support claim is pending that matrix and is not asserted as already established.
 - This is not a Node support claim, not a full-package browser-support claim, and not a browser-console destination claim. Native destinations and `StdioCapture`/`EnvironmentCapture` remain native-only.
 - Integration recipes are compile-checked, controlled in-process examples, not published integration packages. Version evidence is exact for `http: 1.7.0`, `dio: 5.11.1`, `bloc: 9.2.2`, and `riverpod: 3.5.0`, and uses floating major lanes resolved to `sentry 9.30.2` and `sentry 10.10.0`. No recipe makes an end-to-end browser or live-network claim.
 

@@ -1,13 +1,11 @@
 import '../attr.dart';
 import '../level.dart';
-import 'fallback_diagnostics.dart';
 import 'grouping.dart';
+import 'lifecycle_outcome.dart';
 import 'logger.dart';
+import 'reserved_attrs.dart';
 import 'time_source.dart';
 import 'timers.dart';
-
-const _logsmithKey = 'logsmith';
-const _scopeKey = 'scope';
 
 final _scopeFamilies = Expando<_ScopeFamily>('logsmith.scopeFamily');
 final _fallbackTimeSource = SystemTimeSource();
@@ -254,8 +252,8 @@ final class _ScopeState {
     if (_terminal) return;
     final duration = family.timeSource.monotonicNow() - startedAt;
     final outcome = error == null
-        ? _ScopeOutcome.success
-        : _ScopeOutcome.failure;
+        ? LifecycleOutcome.success
+        : LifecycleOutcome.failure;
     _finish(
       derivedAttrs: derivedAttrs,
       terminalAttrs: terminalAttrs,
@@ -277,7 +275,7 @@ final class _ScopeState {
     _finish(
       derivedAttrs: derivedAttrs,
       terminalAttrs: terminalAttrs,
-      outcome: _ScopeOutcome.cancelled,
+      outcome: LifecycleOutcome.cancelled,
       duration: duration,
       contained: contained,
     );
@@ -286,7 +284,7 @@ final class _ScopeState {
   void _finish({
     required Map<String, Object?> derivedAttrs,
     required Map<String, Object?> terminalAttrs,
-    required _ScopeOutcome outcome,
+    required LifecycleOutcome outcome,
     required Duration duration,
     required bool contained,
     Object? error,
@@ -298,8 +296,8 @@ final class _ScopeState {
       terminalAttrs,
     );
     final attrs = mergeAttrs(callerAttrs, {
-      _logsmithKey: {
-        _scopeKey: identity.lifecycle(
+      logsmithAttrKey: {
+        logsmithScopeAttrKey: identity.lifecycle(
           phase: 'end',
           outcome: outcome.wireName,
           duration: duration,
@@ -308,25 +306,26 @@ final class _ScopeState {
     });
     void emit() => inner.log(
       outcome.level,
-      '${outcome.messagePrefix}: ${identity.label}',
+      '${outcome.messagePrefixFor('scope')}: ${identity.label}',
       attrs: attrs,
       error: error,
       stackTrace: stackTrace,
     );
     if (contained) {
-      try {
-        emit();
-      } catch (failure) {
-        writeFallbackDiagnostic('logsmith: scope end failed: $failure');
-      }
+      emitLifecycleContained('scope end failed', emit);
     } else {
       emit();
     }
   }
 }
 
-final class _ScopeLogger extends ScopeLogger implements TimerCapability {
-  _ScopeLogger._(this._inner, this._state, this._derivedAttrs, {super.name});
+final class _ScopeLogger extends ScopeLogger {
+  _ScopeLogger._(this._inner, this._state, this._derivedAttrs, {super.name}) {
+    final inner = timerBindingOf(_inner);
+    if (inner != null) {
+      registerTimerCapability(this, TimerBinding(inner.family, this));
+    }
+  }
 
   final Logger _inner;
   final _ScopeState _state;
@@ -340,11 +339,11 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
     Object? error,
     StackTrace? stackTrace,
   }) {
-    final incomingLogsmith = attrs[_logsmithKey];
-    final callSite = attrs.containsKey(_logsmithKey)
+    final incomingLogsmith = attrs[logsmithAttrKey];
+    final callSite = attrs.containsKey(logsmithAttrKey)
         ? <String, Object?>{
             for (final entry in attrs.entries)
-              if (entry.key != _logsmithKey) entry.key: entry.value,
+              if (entry.key != logsmithAttrKey) entry.key: entry.value,
           }
         : attrs;
     final callerAttrs = mergeAttrs(
@@ -355,9 +354,9 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
       if (incomingLogsmith is Map)
         for (final entry in incomingLogsmith.entries)
           '${entry.key}': entry.value,
-      _scopeKey: _state.identity.membership(),
+      logsmithScopeAttrKey: _state.identity.membership(),
     };
-    final forwarded = mergeAttrs(callerAttrs, {_logsmithKey: logsmith});
+    final forwarded = mergeAttrs(callerAttrs, {logsmithAttrKey: logsmith});
     _inner.log(
       level,
       message,
@@ -369,7 +368,7 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
 
   @override
   ScopeLogger withAttrs(Map<String, Object?> attrs) {
-    final snapshot = _snapshotScopeAttrs(attrs);
+    final snapshot = snapshotLifecycleAttrs(attrs);
     return _ScopeLogger._(
       _inner,
       _state,
@@ -381,7 +380,7 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
   @override
   void end({Map<String, Object?> attrs = const {}}) {
     if (_state.isTerminal) return;
-    final terminalAttrs = _snapshotScopeAttrs(attrs);
+    final terminalAttrs = snapshotLifecycleAttrs(attrs);
     _state.end(
       derivedAttrs: _derivedAttrs,
       terminalAttrs: terminalAttrs,
@@ -394,7 +393,7 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
   @override
   void cancel({Map<String, Object?> attrs = const {}}) {
     if (_state.isTerminal) return;
-    final terminalAttrs = _snapshotScopeAttrs(attrs);
+    final terminalAttrs = snapshotLifecycleAttrs(attrs);
     _state.cancel(
       derivedAttrs: _derivedAttrs,
       terminalAttrs: terminalAttrs,
@@ -402,15 +401,11 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
     );
   }
 
-  @override
-  TimerBinding? get timerBinding {
-    final inner = timerBindingOf(_inner);
-    return inner == null ? null : TimerBinding(inner.family, this);
-  }
-
   void _emitBegin({required bool contained}) {
     final attrs = mergeAttrs(_state.startAttrs, {
-      _logsmithKey: {_scopeKey: _state.identity.lifecycle(phase: 'begin')},
+      logsmithAttrKey: {
+        logsmithScopeAttrKey: _state.identity.lifecycle(phase: 'begin'),
+      },
     });
     void emit() => _state.inner.log(
       Level.info,
@@ -418,11 +413,7 @@ final class _ScopeLogger extends ScopeLogger implements TimerCapability {
       attrs: attrs,
     );
     if (contained) {
-      try {
-        emit();
-      } catch (failure) {
-        writeFallbackDiagnostic('logsmith: scope start failed: $failure');
-      }
+      emitLifecycleContained('scope start failed', emit);
     } else {
       emit();
     }
@@ -445,7 +436,7 @@ _ScopeLogger _beginScope(
   Map<String, Object?> attrs, {
   required bool containEmission,
 }) {
-  final startAttrs = _snapshotScopeAttrs(attrs);
+  final startAttrs = snapshotLifecycleAttrs(attrs);
   final Logger inner;
   final _ScopeFamily family;
   final _ScopeIdentity? parent;
@@ -454,10 +445,11 @@ _ScopeLogger _beginScope(
   // keeps grouped attrs while using the parent scope's identity and family.
   final groupedPath = <String>[];
   var probe = logger;
-  while (probe is GroupedLoggerCapability) {
-    final grouped = probe as GroupedLoggerCapability;
-    groupedPath.addAll(grouped.groupedPath);
-    probe = grouped.groupedInner;
+  while (true) {
+    final grouped = groupedLoggerStateOf(probe);
+    if (grouped == null) break;
+    groupedPath.addAll(grouped.path);
+    probe = grouped.inner;
   }
 
   if (probe is _ScopeLogger) {
@@ -511,22 +503,4 @@ _ScopeFamily _familyFor(Logger logger, TimeSource timeSource) {
   final family = _ScopeFamily(timeSource);
   _scopeFamilies[logger] = family;
   return family;
-}
-
-Map<String, Object?> _snapshotScopeAttrs(Map<String, Object?> attrs) {
-  final normalized = normalizeAttrs(attrs);
-  normalized.remove(_logsmithKey);
-  return Map<String, Object?>.unmodifiable(normalized);
-}
-
-enum _ScopeOutcome {
-  success('success', Level.success, 'scope completed'),
-  failure('failure', Level.error, 'scope failed'),
-  cancelled('cancelled', Level.warning, 'scope cancelled');
-
-  const _ScopeOutcome(this.wireName, this.level, this.messagePrefix);
-
-  final String wireName;
-  final Level level;
-  final String messagePrefix;
 }

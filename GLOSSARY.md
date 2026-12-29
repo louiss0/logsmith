@@ -56,7 +56,7 @@ A use-case logger that writes log events to a file artifact using format-aware e
 The replacement of an active log file with a fresh file according to size or time limits, while retaining a bounded set of backup files.
 
 **Environment bridge**:
-An explicitly scoped capability that converts output written outside the Logger API into Records for a destination pipeline. It is active only for the dynamic region and isolate where it is installed.
+An explicitly scoped capability that converts output written outside the Logger API into Records for a destination pipeline. It is active only for the dynamic region and isolate where it is installed. It is realized by `PrintCapture`, `StdioCapture`, and `EnvironmentCapture`, with the shared `CaptureErrorHandler` hook observing conversion and destination failures.
 _Avoid_: console wrapping
 
 **Portable core**:
@@ -69,7 +69,7 @@ The native-oriented public API surface that includes portable logging capabiliti
 Routing Records to caller-provided primary or error text sinks according to severity. It is an abstract text-output boundary and does not imply stdout, stderr, or browser console methods.
 
 **Web-compatible**:
-A narrow support claim meaning the Portable core and record serialization are verified in browser JavaScript and Wasm runtimes. It is not a claim that native destinations, Node, or the full package are browser-supported.
+A narrow support claim meaning the Portable core and record serialization pass the required browser runtime matrix (Chrome on Ubuntu with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`). The claim applies only once that matrix has passed. It is not a claim that native destinations, Node, or the full package are browser-supported.
 
 **Composite logger**:
 A logger that forwards each event to multiple child loggers in order.

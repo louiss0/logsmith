@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:logsmith/logsmith_core.dart';
 import 'package:logsmith/src/v2/timers.dart'
-    show TimerBinding, TimerCapability, timerBindingOf;
+    show TimerBinding, registerTimerCapability, timerBindingOf;
 import 'package:test/test.dart';
 
 final class _ThresholdLogger extends Logger {
@@ -35,8 +35,13 @@ final class _ThresholdLogger extends Logger {
       _ThresholdLogger(_inner.withAttrs(attrs), minimum: minimum);
 }
 
-final class _TimerDelegatingLogger extends Logger implements TimerCapability {
-  _TimerDelegatingLogger(this._inner, {super.name});
+final class _TimerDelegatingLogger extends Logger {
+  _TimerDelegatingLogger(this._inner, {super.name}) {
+    final inner = timerBindingOf(_inner);
+    if (inner != null) {
+      registerTimerCapability(this, TimerBinding(inner.family, this));
+    }
+  }
 
   final Logger _inner;
 
@@ -60,12 +65,6 @@ final class _TimerDelegatingLogger extends Logger implements TimerCapability {
   @override
   _TimerDelegatingLogger withAttrs(Map<String, Object?> attrs) =>
       _TimerDelegatingLogger(_inner.withAttrs(attrs), name: name);
-
-  @override
-  TimerBinding? get timerBinding {
-    final inner = timerBindingOf(_inner);
-    return inner == null ? null : TimerBinding(inner.family, this);
-  }
 }
 
 void main() {

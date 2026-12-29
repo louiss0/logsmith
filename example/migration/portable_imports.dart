@@ -38,7 +38,9 @@ Future<void> main() async {
   if (records.length != 2 || frames.length != 2) {
     throw StateError('expected two captured records, got ${records.length}');
   }
-  if (records.first.attrs['logsmith.capture.source'] != 'print') {
+  if (((records.first.attrs['logsmith']! as Map)['capture']!
+          as Map)['source'] !=
+      'print') {
     throw StateError(
       'print capture source attr missing: ${records.first.attrs}',
     );

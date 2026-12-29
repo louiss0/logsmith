@@ -238,10 +238,13 @@ _ScopeFacts? _scopeFactsOf(Map<String, Object?> attrs) {
 
 /// Removes the reserved `logsmith.scope` payload from displayed attrs.
 ///
-/// Terminal scope presentation carries membership in the breadcrumb, depth
-/// indentation, and lifecycle markers, so repeating `logsmith.scope.*` as
-/// flattened attrs would duplicate the same identity. Other `logsmith.*`
-/// system payloads such as `logsmith.timer` keep their existing rendering.
+/// This omission is intentional: terminal scope presentation carries
+/// membership in the breadcrumb, depth indentation, and lifecycle markers, so
+/// repeating `logsmith.scope.*` as flattened attrs would duplicate the same
+/// identity in the compact presentation required for append-only output.
+/// Machine, logfmt, and file formats preserve structured `logsmith.scope`.
+/// Other `logsmith.*` system payloads such as `logsmith.timer` keep their
+/// existing rendering.
 Map<String, Object?> _attrsWithoutScope(
   Map<String, Object?> attrs,
   bool hasScope,

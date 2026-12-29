@@ -3,6 +3,7 @@ import 'dart:async';
 import '../level.dart';
 import 'fallback_diagnostics.dart';
 import 'logger.dart';
+import 'reserved_attrs.dart';
 
 /// Called when an environment-capture conversion or destination failure occurs.
 ///
@@ -16,9 +17,21 @@ typedef CaptureErrorHandler = void Function(
   StackTrace stackTrace,
 );
 
-/// Reserved attr key that identifies the foreign output plane of a captured
-/// record. Its value is `print`, `stdout`, or `stderr`.
-const String captureSourceAttrKey = 'logsmith.capture.source';
+/// Builds the reserved capture payload identifying a foreign output plane.
+///
+/// Captured source identity is nested under the reserved `logsmith` map at the
+/// logical path `logsmith.capture.source`, matching the nested reserved
+/// structure used by timers and scopes. The value is `print`, `stdout`, or
+/// `stderr`. Grouping wrappers keep top-level `logsmith` structure top-level,
+/// so captured records remain correctly attributed through grouped loggers.
+Map<String, Object?> captureSourceAttrs(String source) =>
+    Map<String, Object?>.unmodifiable(<String, Object?>{
+      logsmithAttrKey: Map<String, Object?>.unmodifiable(<String, Object?>{
+        logsmithCaptureAttrKey: Map<String, Object?>.unmodifiable(
+          <String, Object?>{'source': source},
+        ),
+      }),
+    });
 
 /// Zone key holding the [CaptureRecursionGuard] shared by nested capture
 /// scopes.
@@ -79,11 +92,7 @@ ZoneSpecification printCaptureZoneSpecification({
       }
       guard.guard(() {
         try {
-          destination.log(
-            severity,
-            line,
-            attrs: const {captureSourceAttrKey: 'print'},
-          );
+          destination.log(severity, line, attrs: captureSourceAttrs('print'));
         } catch (error, stackTrace) {
           reportCaptureFailure(onError, error, stackTrace);
         }

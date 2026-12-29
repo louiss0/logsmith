@@ -25,14 +25,16 @@
 /// Advanced record serialization utilities are available separately from
 /// `package:logsmith/serialization.dart`. That import is intended for custom
 /// file or transport machinery and deliberately does not expose delivery
-/// pipeline internals. The abstract `RecordSerializer` seam is exported by the
-/// portable core; concrete serializers remain in the advanced import.
+/// pipeline internals. The abstract [RecordSerializer] seam is exported by the
+/// portable core and re-exported here, so [SinkLogger] custom serializers can
+/// be typed from this import alone; concrete serializers remain in the
+/// advanced import.
 ///
 /// The public API follows semantic versioning. The machine structured
 /// schema is stable-additive rather than frozen against additive fields.
 library;
 
-export 'logsmith_core.dart' hide RecordSerializer;
+export 'logsmith_core.dart';
 export 'src/border_theme.dart';
 export 'src/color.dart' show Color, ColorProfile;
 export 'src/style.dart';

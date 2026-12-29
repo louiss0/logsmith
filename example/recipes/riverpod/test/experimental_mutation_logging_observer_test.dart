@@ -359,7 +359,7 @@ void main() {
           MutationCounter.new,
           name: 'counter',
         );
-        final subscription = container.listen(provider, (_, __) {});
+        final subscription = container.listen(provider, (_, _) {});
 
         final mutation = Mutation<int>(label: 'increment');
         await mutation.run(container, (tsx) async {

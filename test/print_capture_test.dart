@@ -56,7 +56,11 @@ void main() {
         final record = records.single;
         expect(record.level, Level.info);
         expect(record.message, 'captured');
-        expect(record.attrs, {'logsmith.capture.source': 'print'});
+        expect(record.attrs, {
+          'logsmith': {
+            'capture': {'source': 'print'},
+          },
+        });
         expect(record.name, 'capture');
         expect(original, isEmpty);
       },
@@ -79,7 +83,11 @@ void main() {
       expect(records.map((record) => record.message), ['first', 'second']);
       expect(
         records.map((record) => record.attrs),
-        everyElement({'logsmith.capture.source': 'print'}),
+        everyElement({
+          'logsmith': {
+            'capture': {'source': 'print'},
+          },
+        }),
       );
     });
 
@@ -242,7 +250,11 @@ void main() {
         'outer only',
       ]);
       expect(outerRecords.first.level, Level.info);
-      expect(outerRecords.first.attrs, {'logsmith.capture.source': 'print'});
+      expect(outerRecords.first.attrs, {
+        'logsmith': {
+          'capture': {'source': 'print'},
+        },
+      });
       expect(original, isEmpty);
     });
 
@@ -259,10 +271,80 @@ void main() {
 
         expect(records.single.attrs, {
           'component': 'legacy',
-          'logsmith.capture.source': 'print',
+          'logsmith': {
+            'capture': {'source': 'print'},
+          },
         });
       },
     );
+
+    test(
+      'grouped and scoped destinations keep the capture payload top-level',
+      () {
+        final groupedRecords = <Record>[];
+        final grouped = CallbackLogger(groupedRecords.add)
+            .withGroup('legacy')
+            .withAttrs({'component': 'old'});
+
+        PrintCapture.run(grouped, () {
+          print('grouped');
+        });
+
+        expect(groupedRecords.single.attrs, {
+          'legacy': {'component': 'old'},
+          'logsmith': {
+            'capture': {'source': 'print'},
+          },
+        });
+        expect(
+          (groupedRecords.single.attrs['legacy']! as Map).containsKey(
+            'logsmith',
+          ),
+          isFalse,
+          reason: 'capture payload must not nest under the group path',
+        );
+
+        final scopedRecords = <Record>[];
+        final scope = CallbackLogger(scopedRecords.add).startScope('legacy');
+        PrintCapture.run(scope, () {
+          print('scoped');
+        });
+        scope.end();
+
+        expect(scopedRecords, hasLength(3));
+        expect(scopedRecords[1].attrs, {
+          'logsmith': {
+            'capture': {'source': 'print'},
+            'scope': {
+              'id': 'scope-1',
+              'path': ['legacy'],
+              'depth': 1,
+            },
+          },
+        });
+      },
+    );
+
+    test('caller attrs cannot overwrite the reserved capture source', () {
+      final records = <Record>[];
+      final destination = CallbackLogger(records.add).withAttrs({
+        'logsmith': {
+          'capture': {'source': 'forged', 'extra': true},
+          'other': 1,
+        },
+      });
+
+      PrintCapture.run(destination, () {
+        print('captured');
+      });
+
+      expect(records.single.attrs, {
+        'logsmith': {
+          'capture': {'source': 'print', 'extra': true},
+          'other': 1,
+        },
+      });
+    });
 
     test('destination print output is recursion-protected and forwarded', () {
       final records = <Record>[];

@@ -28,7 +28,8 @@ Future<void> main(List<String> args) async {
 }
 
 void _writeRecord(Stdout realOut, Stdout realErr, Record record) {
-  final source = record.attrs['logsmith.capture.source'];
+  final source =
+      ((record.attrs['logsmith']! as Map)['capture']! as Map)['source'];
   final line = 'RECORD|$source|${record.level.name}|${record.message}';
   if (source == 'stderr') {
     realErr.writeln(line);
@@ -133,7 +134,8 @@ String _unbridgedIsolateEntry() {
 String _bridgedIsolateEntry() {
   final realOut = stdout;
   final log = CallbackLogger((record) {
-    final source = record.attrs['logsmith.capture.source'];
+    final source =
+        ((record.attrs['logsmith']! as Map)['capture']! as Map)['source'];
     realOut.writeln('ISO_RECORD|$source|${record.message}');
   });
   StdioCapture.run(log, () {

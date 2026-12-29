@@ -1,9 +1,19 @@
 import '../attr.dart';
 import '../level.dart';
 import 'logger.dart';
+import 'reserved_attrs.dart';
 import 'timers.dart';
 
-const _reservedLogsmithKey = 'logsmith';
+final Expando<_GroupedState> _groupedStates = Expando<_GroupedState>(
+  'logsmith.groupedState',
+);
+
+final class _GroupedState {
+  const _GroupedState(this.inner, this.path);
+
+  final Logger inner;
+  final List<String> path;
+}
 
 /// A derived logger that places future attrs inside a nested attr namespace.
 ///
@@ -46,20 +56,17 @@ const _reservedLogsmithKey = 'logsmith';
 /// records carry the grouped logger's attrs under its namespace path, and the
 /// `logsmith.timer` payload stays top-level. Pipelines without timer
 /// capability still throw a documented [StateError] for timer operations.
-final class GroupedLogger extends Logger
-    implements TimerCapability, GroupedLoggerCapability {
-  GroupedLogger._(this._inner, this._path, {super.name});
+final class GroupedLogger extends Logger {
+  GroupedLogger._(this._inner, this._path, {super.name}) {
+    _groupedStates[this] = _GroupedState(_inner, _path);
+    final inner = timerBindingOf(_inner);
+    if (inner != null) {
+      registerTimerCapability(this, TimerBinding(inner.family, this));
+    }
+  }
 
   final Logger _inner;
   final List<String> _path;
-
-  /// Internal: the wrapped logger beneath this namespace path.
-  @override
-  Logger get groupedInner => _inner;
-
-  /// Internal: the ordered namespace path of this grouped logger.
-  @override
-  List<String> get groupedPath => _path;
 
   /// Returns a deeper grouped logger that composes [label] after this path.
   ///
@@ -88,17 +95,17 @@ final class GroupedLogger extends Logger
     Object? error,
     StackTrace? stackTrace,
   }) {
-    final hasReserved = attrs.containsKey(_reservedLogsmithKey);
+    final hasReserved = attrs.containsKey(logsmithAttrKey);
     final forwarded = <String, Object?>{};
     if (hasReserved) {
       final grouping = <String, Object?>{
         for (final MapEntry(:key, :value) in attrs.entries)
-          if (key != _reservedLogsmithKey) key: value,
+          if (key != logsmithAttrKey) key: value,
       };
       if (grouping.isNotEmpty) {
         forwarded.addAll(_nestAttrs(_path, grouping));
       }
-      forwarded[_reservedLogsmithKey] = attrs[_reservedLogsmithKey];
+      forwarded[logsmithAttrKey] = attrs[logsmithAttrKey];
     } else if (attrs.isNotEmpty) {
       forwarded.addAll(_nestAttrs(_path, attrs));
     }
@@ -123,31 +130,16 @@ final class GroupedLogger extends Logger
         : _nestAttrs(_path, attrs);
     return GroupedLogger._(_inner.withAttrs(nested), _path, name: name);
   }
-
-  /// Internal timer capability bound to this grouped logger.
-  ///
-  /// Returns `null` when the wrapped pipeline has no timer capability, so
-  /// timer operations throw the documented [StateError]. Otherwise the binding
-  /// emits lifecycle records through this grouped logger, keeping grouped
-  /// attrs under the namespace path and `logsmith.timer` top-level.
-  @override
-  TimerBinding? get timerBinding {
-    final inner = timerBindingOf(_inner);
-    return inner == null ? null : TimerBinding(inner.family, this);
-  }
 }
 
-/// Internal capability exposing a grouped logger's wrapped logger and path.
+/// Internal helper exposing a grouped logger's wrapped logger and path.
 ///
-/// This is deliberately not part of the public `logsmith_core.dart` export
-/// surface. Scope derivation uses it to preserve grouped attrs when a nested
-/// scope is created through a grouped wrapper around a scope logger.
-abstract interface class GroupedLoggerCapability {
-  /// The logger wrapped by this grouped logger.
-  Logger get groupedInner;
-
-  /// The ordered namespace path of this grouped logger.
-  List<String> get groupedPath;
+/// Scope derivation uses it to preserve grouped attrs when a nested scope is
+/// created through a grouped wrapper around a scope logger. This is
+/// deliberately not part of the public `logsmith_core.dart` export surface.
+({Logger inner, List<String> path})? groupedLoggerStateOf(Logger logger) {
+  final state = _groupedStates[logger];
+  return state == null ? null : (inner: state.inner, path: state.path);
 }
 
 /// Internal helper that reconstructs a grouped logger for scope derivation.
@@ -206,7 +198,7 @@ Map<String, Object?> _nestAttrs(List<String> path, Map<String, Object?> attrs) {
 }
 
 void _checkGroupLabel(String label) {
-  if (label == _reservedLogsmithKey) {
+  if (label == logsmithAttrKey) {
     throw ArgumentError.value(
       label,
       'label',

@@ -13,4 +13,5 @@ dependencies:
   sentry: ^9.30.2
 
 dev_dependencies:
+  lints: ^6.0.0
   test: ^1.25.6

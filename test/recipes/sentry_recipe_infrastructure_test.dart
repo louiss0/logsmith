@@ -83,6 +83,22 @@ void main() {
       }
     });
 
+    test('keeps both lane behavior test files identical', () {
+      final v9 = File(
+        'example/recipes/sentry/lanes/v9/test/sentry_recipe_test.dart',
+      ).readAsStringSync();
+      final v10 = File(
+        'example/recipes/sentry/lanes/v10/test/sentry_recipe_test.dart',
+      ).readAsStringSync();
+      expect(
+        v10,
+        v9,
+        reason:
+            'the v9 and v10 lanes must run identical behavior tests so '
+            'version-specific drift is caught',
+      );
+    });
+
     test('keeps the recipe copyable, portable, and lifecycle-free', () {
       final sources = Directory('example/recipes/sentry/lib')
           .listSync(recursive: true)
