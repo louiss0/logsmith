@@ -889,8 +889,8 @@ final class _OperationTimer {
     'parent_id': ?parentId,
     'path': path,
     'depth': depth,
-    if (outcome != null) 'outcome': outcome.wireName,
-    if (duration != null) 'duration': duration,
+    'outcome': ?outcome?.wireName,
+    'duration': ?duration,
   };
 
   void _emitStart() {
