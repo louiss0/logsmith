@@ -55,6 +55,7 @@ void main() {
           contains('lib/src/isolate_identity_capture_unsupported.dart'),
         );
         expect(graph.files, contains('lib/src/v2/sink_logger.dart'));
+        expect(graph.files, contains('lib/src/v2/timers.dart'));
         expect(
           graph.files,
           contains('lib/src/v2/fallback_diagnostics_print.dart'),

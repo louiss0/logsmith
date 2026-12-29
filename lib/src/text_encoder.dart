@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'border_theme.dart';
 import 'color.dart';
+import 'duration_format.dart';
 import 'logger_kind.dart';
 import 'record.dart';
 import 'style.dart';
@@ -275,7 +276,9 @@ class TextRecordEncoder {
         _ => theme.value.string,
       };
       final normalized = valueToTree(v);
-      final rawText = normalized is String
+      final rawText = v is Duration
+          ? formatCompactDuration(v)
+          : normalized is String
           ? normalized
           : jsonEncode(normalized);
       final limit = maxValueLength;
