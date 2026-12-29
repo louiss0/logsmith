@@ -7,7 +7,7 @@ logsmith separates its platform-independent logging core from native-oriented de
 | Import | Scope | Contents |
 | --- | --- | --- |
 | `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, `RuntimeController`, `ControlledLogger`, `RepeatCoalescingPolicy`, `RuntimeControlCounters`, `GroupedLogger`, `LoggerGrouping`, `groupAttrs`, `ScopeLogger`, `VisualScopeOperations`, `SinkLogger`, `TimerLogger` with `TimerHandle`, `MeasurementContext`, and timer operations, `TimeSource` with `SystemTimeSource`/`ManualTimeSource`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
-| `package:logsmith/logsmith.dart` | Native superset | The portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, terminal themes, and terminal capability types. |
+| `package:logsmith/logsmith.dart` | Native superset | The portable core (including the abstract `RecordSerializer` seam) plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, terminal themes, and terminal capability types. |
 | `package:logsmith/serialization.dart` | Portable serialization | Concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace), `FileTextLayout`, `LogfmtNewlineMode`, and `machineRecordToValueTree`. |
 
 Native applications can keep importing `package:logsmith/logsmith.dart`; existing native usage keeps its behavior. Applications that only need the event model and composition import `package:logsmith/logsmith_core.dart` instead. Concrete serializers stay in `package:logsmith/serialization.dart`; the portable core exposes only the abstract `RecordSerializer` seam so portable output can accept caller-supplied serializers without importing concrete implementations.
@@ -64,13 +64,15 @@ Adapter output failures and drops are contained. When no error hook is configure
 
 Output failures on either path never escape the logging call. The zone-scoped `runWithAdapterDiagnosticSink` test seam is internal and is not part of the public logger API.
 
-## Web-compatible support claim
+## Browser test evidence and pending web-compatible claim
 
-`package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` are web-compatible: the portable core and record serialization are verified in browser JavaScript and Wasm runtimes.
+Browser behavior tests for `package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` exist under `browser_test/`.
 
 - The browser behavior suite under `browser_test/` exercises portable records and deep attr merging, composition adapters, runtime control with pause/replay and repeat coalescing, timers, structural grouping, visual scopes, `SinkLogger`, concrete serializers, `PrintCapture`, and `IsolateIdentity` web behavior.
 - Local verification ran the suite in Microsoft Edge (Chromium) 159 on Windows with Dart `3.13.2` under both `dart2js` (`dart test browser_test -p edge -c dart2js`) and `dart2wasm` (`dart test browser_test -p chrome -c dart2wasm` with `CHROME_EXECUTABLE` pointing at the Edge binary).
-- `.github/workflows/ci.yml` configures the same suite in Chrome on `ubuntu-latest` with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`. That exact Ubuntu Chrome matrix is defined in CI and has not been executed in this local environment.
+- `.github/workflows/ci.yml` configures the required matrix in Chrome on `ubuntu-latest` with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`. That exact Chrome-on-Ubuntu matrix is defined in CI but has not been executed in this environment.
+
+The narrow `web-compatible` support claim for `logsmith_core.dart` and `serialization.dart` is therefore pending that CI matrix and must not be read as already established. Until the matrix passes, treat browser support as locally evidenced in Chromium (Edge) under both compilers rather than as a completed support claim.
 
 This is a narrow claim. It is not a browser support claim for `package:logsmith/logsmith.dart` (the native superset), not a Node support claim, and not a browser-console destination claim. Native destinations such as `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, and `EnvironmentCapture` remain absent from the portable core. Browser visual rendering, browser console grouping or styling, severity-to-console-method semantics, and direct browser `console.*` capture are not claimed. Integration recipes are VM-tested only; they may say adapter logic avoids `dart:io`, but no recipe makes an end-to-end browser behavior claim.
 

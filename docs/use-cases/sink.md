@@ -29,6 +29,7 @@ The constructor takes a primary `StringSink` and optional `errorSink`, `errorThr
 - `errorThreshold` is configurable. Pass `errorThreshold: null` to route every record to the primary sink.
 - When `errorSink` is omitted, records that would route to it fall back to the primary sink.
 - `name` is stamped onto records like other loggers.
+- `onError` is an optional additive observability hook; omitting it keeps the default contained fallback diagnostic behavior.
 
 Severity-aware sink routing is an abstract text-output boundary: the logger writes to the `StringSink` instances you supply and makes no claim about which underlying destination they represent.
 
@@ -49,7 +50,7 @@ final log = SinkLogger(
 );
 ```
 
-A custom `RecordSerializer` returns the complete frame, including its terminator; the returned string is written unchanged as one sink write. The portable core exports only the abstract `RecordSerializer` seam, not concrete serializers.
+A custom `RecordSerializer` returns the complete frame, including its terminator; the returned string is written unchanged as one sink write. The portable core exports only the abstract `RecordSerializer` seam, not concrete serializers; the native superset `package:logsmith/logsmith.dart` re-exports that same abstract seam.
 
 ## Failure containment and observability
 
@@ -68,7 +69,7 @@ Exceptions thrown by the error hook itself are also contained and reported throu
 
 ## Related guides
 
-- [Platform support and portable imports](platform.md) explains the `logsmith_core.dart` import and the narrow web-compatible claim.
+- [Platform support and portable imports](platform.md) explains the `logsmith_core.dart` import, the current browser test evidence, and the pending narrow web-compatible claim.
 - [Testing with record capture and deterministic time](testing.md) covers `CallbackLogger` record capture and `SinkLogger` frame assertions.
 - [Migrating from v2 to v3](../migration-v2-to-v3.md) covers portable imports and sink output.
 - `example/sink_logger.dart` is a runnable, compile-checked example.
