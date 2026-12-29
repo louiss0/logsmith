@@ -3,5 +3,7 @@ AGENTS.md
 CLAUDE.md
 GLOSSARY.md
 analysis_options.yaml
+.dart_tool/
+pubspec.lock
 example/prototype_border_themes.dart
 example/showcase/generated/
