@@ -279,6 +279,7 @@ void main() {
         'example/migration/terminal_and_injection.dart',
         'example/migration/machine_file_async.dart',
         'example/migration/composition_custom_serialization.dart',
+        'example/migration/deep_attr_merging.dart',
       ];
       for (final path in examples) {
         expect(File(path).existsSync(), isTrue, reason: '$path must exist');

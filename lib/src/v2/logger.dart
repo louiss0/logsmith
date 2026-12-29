@@ -42,7 +42,10 @@ abstract base class Logger {
 
   /// Accepts [message] at [level].
   ///
-  /// Call-site [attrs] override persistent attrs with the same key. When an
+  /// Call-site [attrs] take precedence over persistent attrs with the same
+  /// key. When both sides of a collision are maps they merge recursively;
+  /// scalar values, explicit nulls, and mixed map/non-map collisions replace
+  /// the earlier value. Explicit null remains distinct from absence. When an
   /// [error] is supplied without a [stackTrace], built-in implementations
   /// capture the current stack trace. Output implementations are expected to
   /// contain ordinary output failures rather than throwing them back into
@@ -57,9 +60,12 @@ abstract base class Logger {
 
   /// Returns an immutable derived logger carrying additional persistent attrs.
   ///
-  /// The original logger is not mutated. Values in [attrs] override earlier
-  /// persistent attrs with the same key, and later call-site attrs override
-  /// both. Implementations return their own runtime type where practical.
+  /// The original logger is not mutated. Values in [attrs] take precedence
+  /// over earlier persistent attrs with the same key, and later call-site
+  /// attrs take precedence over both. Colliding maps merge recursively while
+  /// scalars, explicit nulls, and mixed map/non-map collisions replace the
+  /// earlier value. Implementations return their own runtime type where
+  /// practical.
   Logger withAttrs(Map<String, Object?> attrs);
 }
 
