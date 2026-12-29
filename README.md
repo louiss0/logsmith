@@ -14,6 +14,7 @@ logsmith is a pure-Dart structured-logging library for command-line and server a
 - [Machine-readable logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/machine.md)
 - [File logging](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/file.md)
 - [Composition and custom loggers](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/composition-custom.md)
+- [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md)
 - [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md)
 - [Migration from v1 to v2](https://github.com/louiss0/logsmith/blob/main/docs/migration-v1-to-v2.md)
 
@@ -162,6 +163,28 @@ callback.warning('captured for application-specific handling');
 ```
 
 `CallbackLogger` is a simple seam when application code needs the immutable Record. Extend the `Logger` base class only when the behavior itself must change.
+
+## Runtime control
+
+`RuntimeController` plus `ControlledLogger` provide explicit runtime control without a hidden global control plane. Defaults suppress nothing; change state when application configuration or an operational switch demands it:
+
+```dart
+final controller = RuntimeController();
+final log = ControlledLogger(destination, controller: controller);
+
+log.info('delivered by default');
+
+controller.minimumLevel = Level.warning;
+log.info('filtered by the numeric minimum level');
+
+controller.pause();
+log.error('held in the bounded replay buffer');
+controller.resume(); // Replays buffered records in order.
+
+await log.close();
+```
+
+Filtering is inclusive and numeric, `enabled = false` suppresses every event including fatal, and paused events are validated and snapshotted into a bounded buffer (default 1024, oldest-drop overflow) whose records are re-evaluated at replay time and delivered with replay-time timestamps. `controller.counters` exposes immutable `filtered`, `replayDropped`, `replayed`, and `coalesced` snapshots, and optional `onFiltered`, `onReplayDropped`, `onReplayed`, and `onCoalesced` hooks observe individual decisions with failures contained. `withAttrs` derivatives share the same controller and replay state, while independent compositions can use independent controllers. Repeat coalescing is configured through `controller.repeatPolicy` with a `RepeatCoalescingPolicy` and is disabled by default. See [Runtime control](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/runtime-control.md).
 
 ## Try the examples
 
