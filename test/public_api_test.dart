@@ -3,6 +3,16 @@ import 'dart:io';
 import 'package:logsmith/logsmith.dart';
 import 'package:test/test.dart';
 
+/// Verifies the abstract `RecordSerializer` seam is typed from
+/// `package:logsmith/logsmith.dart` alone.
+final class _BareImportSerializer implements RecordSerializer {
+  const _BareImportSerializer();
+
+  @override
+  String encode(Record record) =>
+      'bare ${record.level.name} ${record.message}\n';
+}
+
 void main() {
   group('primary public API', () {
     test(
@@ -38,6 +48,15 @@ void main() {
         final sink = SinkLogger(buffer, name: 'sink', onError: sinkHandler);
         sink.info('sink event', attrs: {'ok': true});
         expect(buffer.toString(), contains('"message":"sink event"'));
+
+        final customBuffer = StringBuffer();
+        final customSink = SinkLogger(
+          customBuffer,
+          serializer: const _BareImportSerializer(),
+          name: 'custom-sink',
+        );
+        customSink.info('custom frame');
+        expect(customBuffer.toString(), 'bare INFO custom frame\n');
 
         final silent = SilentLogger();
         expect(StdioCapture.run(silent, () => 1), 1);
@@ -156,7 +175,6 @@ void main() {
   ColorPolicy? colorPolicy;
   TerminalCapabilities? terminalCapabilities;
   JsonRecordSerializer? jsonSerializer;
-  RecordSerializer? recordSerializer;
   final logger = defaultLogger;
   trace('top level');
   debug('top level');
@@ -167,7 +185,7 @@ void main() {
   fatal('top level');
   print('$handler$policy$fileSink$rotatingFileSink$ansiSink'
       '$recordAwareSink$asyncHandler$emitter$kind$colorPolicy'
-      '$terminalCapabilities$jsonSerializer$recordSerializer$logger');
+      '$terminalCapabilities$jsonSerializer$logger');
 }
 ''');
 
@@ -198,7 +216,6 @@ void main() {
           'ColorPolicy',
           'TerminalCapabilities',
           'JsonRecordSerializer',
-          'RecordSerializer',
         ]) {
           expect(
             forbiddenOutput,
