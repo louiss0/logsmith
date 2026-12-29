@@ -354,6 +354,13 @@ void main() {
           '/// Creates a sink logger writing to [primarySink] and optionally [errorSink].',
           '/// Returns a sink logger carrying additional persistent attrs.',
         ],
+        'lib/src/v2/stdio_capture.dart': [
+          '/// Converts native `dart:io` `stdout` and `stderr` writes inside a scoped',
+          '/// Runs [body] with native `stdout` and `stderr` writes captured into',
+          '/// Converts native `stdout`/`stderr` writes and Dart `print` output inside one',
+          '/// Runs [body] with Dart `print` output and native `stdout`/`stderr` writes',
+          '/// Split construction is canonical',
+        ],
         'lib/src/v2/timers.dart': [
           '/// A timer-enabled logger adapter.',
           '/// Creates a timer adapter around [inner].',
