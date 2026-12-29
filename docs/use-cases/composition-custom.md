@@ -1,6 +1,8 @@
 # Composition, asynchronous delivery, callbacks, and custom loggers
 
-The small v2 adapters compose use-case loggers without reintroducing a public handler pipeline. Use the narrowest adapter that expresses the behavior you need.
+The small composition adapters compose use-case loggers without reintroducing a public handler pipeline. Use the narrowest adapter that expresses the behavior you need.
+
+The adapters in this guide are exported from both `package:logsmith/logsmith_core.dart` and `package:logsmith/logsmith.dart`. Choose the portable core import when application code does not need native destinations; see [Platform support and portable imports](platform.md).
 
 ## SilentLogger
 
@@ -85,9 +87,26 @@ The callback receives immutable structured `Record` values after shared record c
 
 Use `CallbackLogger` when receiving a `Record` is enough. It is often simpler and safer than implementing a custom logger.
 
+## ControlledLogger and RuntimeController
+
+`ControlledLogger` applies a mutable `RuntimeController` around another logger for runtime minimum-level filtering, disabled delivery, pause/replay, and repeat coalescing:
+
+```dart
+final controller = RuntimeController();
+final log = ControlledLogger(destination, controller: controller);
+
+controller.minimumLevel = Level.warning;
+controller.pause();
+controller.resume();
+```
+
+With default controller state nothing is suppressed. `withAttrs` shares the same controller and replay state, while independent compositions can use independent controllers. Generic filtering belongs here rather than in a handwritten minimum-level logger; see [Runtime control](runtime-control.md) for pause/replay buffering, lifecycle, counters, hooks, repeat coalescing configuration, and placement around async and composite loggers.
+
 ## Controlled inheritance for custom loggers
 
 `Logger` is an `abstract base class`, so external implementations must themselves be `base`, `final`, or `sealed`. Implement the primitive `log` method and immutable `withAttrs` derivation. Level conveniences such as `info` are extension methods that forward to `log`; do not override them as behavior seams.
+
+Use controlled inheritance for a legitimate custom destination or consumer whose behavior is not just filtering. Generic minimum-level filtering, the disabled state, pause/replay, and repeat coalescing belong to `RuntimeController` plus `ControlledLogger`. `example/custom_logger.dart` shows both: runtime filtering around a built-in logger and a small custom destination that follows the contract below.
 
 ```dart
 final class MemoryLogger extends Logger {
@@ -132,17 +151,19 @@ final class MemoryLogger extends Logger {
 }
 ```
 
+The snippet merges persistent and call-site attrs shallowly for brevity. A production implementation should apply the universal deep recursive merge rules described below, as `example/custom_logger.dart` does.
+
 Controlled inheritance is the deepest custom extension seam, and with that depth comes responsibility. The base type cannot force an implementation to validate attrs, snapshot inputs, capture errors or metadata, contain output failures, or preserve configuration. A production implementation should follow the built-in logger contract:
 
 - validate, normalize, and snapshot attrs at both `log` and `withAttrs` boundaries;
 - preserve explicit null attr values;
-- apply zone attrs, earlier persistent attrs, later `withAttrs` attrs, and call-site attrs in that precedence order when those features are supported;
+- apply zone attrs, earlier persistent attrs, later `withAttrs` attrs, and call-site attrs in that precedence order when those features are supported, merging colliding maps recursively and replacing earlier values for scalars, explicit nulls, and mixed map/non-map collisions;
 - capture `StackTrace.current` when an error is supplied without a stack trace;
 - contain destination failures instead of letting them escape `log`;
 - preserve implementation-specific configuration and shared resources in `withAttrs`;
 - narrow the `withAttrs` return type when useful, as the example does.
 
-If those semantics are what you need but only the destination is custom, prefer `CallbackLogger`: it already applies the built-in record construction and error-containment behavior.
+If those semantics are what you need but only the destination is custom, prefer `CallbackLogger` or `SinkLogger`: they already apply the built-in record construction, error-containment, and framing behavior.
 
 ## Choosing an adapter
 
@@ -150,4 +171,6 @@ If those semantics are what you need but only the destination is custom, prefer 
 - Choose `CompositeLogger` when one event belongs in multiple destinations.
 - Choose `AsyncLogger` when logging-call latency matters more than immediate delivery.
 - Choose `CallbackLogger` when custom code only needs immutable records.
-- Choose controlled inheritance when behavior itself must differ, such as filtering, batching, enriching, or owning a custom lifecycle.
+- Choose `SinkLogger` when custom code supplies its own text sinks; see [Portable sink output](sink.md).
+- Choose `ControlledLogger` with a `RuntimeController` when minimum level, enabled state, paused delivery, or repeat coalescing must change at runtime; see [Runtime control](runtime-control.md).
+- Choose controlled inheritance when behavior itself must differ, such as a custom destination or consumer, batching, enriching, or owning a custom lifecycle. Do not write a custom logger just for generic filtering.

@@ -20,7 +20,7 @@ A non-null `jsonIndent` is explicit multiline output. Each event is still one co
 
 ## Stable machine schema
 
-JSON and logfmt share the same logical schema. It is stable-additive: within compatible v2 releases, existing fields are not removed and their meanings/types are not changed, but new optional fields may be added. Machine consumers should ignore fields they do not recognize.
+JSON and logfmt share the same logical schema. It is stable-additive: within compatible v2 and v3 releases, existing fields are not removed and their meanings/types are not changed, but new optional fields may be added. Machine consumers should ignore fields they do not recognize.
 
 | Field | Presence | Meaning |
 | --- | --- | --- |
@@ -74,4 +74,4 @@ Machine output never contains logger-added ANSI or OSC sequences and never chang
 
 ## Metadata and derivation
 
-`captureCaller`, `captureIsolate`, `zoneAttrs`, and `withAttrs` behave the same way as in other v2 loggers. `withAttrs` preserves the selected machine format, indentation, routing threshold, capture configuration, zone attrs, and logger name while adding immutable persistent attrs.
+`captureCaller`, `captureIsolate`, `zoneAttrs`, and `withAttrs` behave the same way as in other loggers. `withAttrs` preserves the selected machine format, indentation, routing threshold, capture configuration, zone attrs, and logger name while adding immutable persistent attrs.

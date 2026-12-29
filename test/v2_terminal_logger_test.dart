@@ -142,6 +142,73 @@ void main() {
     });
   });
 
+  group('TerminalLogger duration rendering', () {
+    String renderDuration(Duration duration) {
+      final captured = captureTerminalOutput(() {
+        TerminalLogger.singleLine(
+          colorMode: TerminalColorMode.never,
+          stderrThreshold: null,
+        ).info('elapsed', attrs: {'duration': duration});
+      });
+      return stripAnsi(captured.stdout.text);
+    }
+
+    test('renders durations as adaptive compact text across unit ranges', () {
+      const cases = <(Duration, String)>[
+        (Duration.zero, '0µs'),
+        (Duration(microseconds: 1), '1µs'),
+        (Duration(microseconds: 842), '842µs'),
+        (Duration(microseconds: 999), '999µs'),
+        (Duration(milliseconds: 1), '1ms'),
+        (Duration(milliseconds: 12), '12ms'),
+        (Duration(microseconds: 12500), '12.5ms'),
+        (Duration(microseconds: 12345), '12.345ms'),
+        (Duration(microseconds: 12346), '12.346ms'),
+        (Duration(microseconds: 999999), '999.999ms'),
+        (Duration(seconds: 1), '1s'),
+        (Duration(microseconds: 1400000), '1.4s'),
+        (Duration(microseconds: 1234567), '1.234s'),
+        (Duration(microseconds: 59999999), '59.999s'),
+        (Duration(seconds: 60), '1m 0s'),
+        (Duration(seconds: 123), '2m 3s'),
+        (Duration(seconds: 3840), '1h 4m'),
+        (Duration(seconds: 3605), '1h 0m'),
+        (Duration(hours: 26), '1d 2h'),
+        (Duration(microseconds: -12500), '-12.5ms'),
+      ];
+
+      for (final (duration, expected) in cases) {
+        expect(
+          renderDuration(duration),
+          endsWith('duration=$expected\n'),
+          reason: '$duration should render as $expected',
+        );
+      }
+    });
+
+    test('renders durations nested in maps and iterables compactly', () {
+      final captured = captureTerminalOutput(() {
+        TerminalLogger.singleLine(
+          colorMode: TerminalColorMode.never,
+          stderrThreshold: null,
+        ).info(
+          'nested',
+          attrs: {
+            'timings': {'parse': const Duration(milliseconds: 12)},
+            'samples': [
+              const Duration(microseconds: 842),
+              const Duration(seconds: 2),
+            ],
+          },
+        );
+      });
+
+      final output = stripAnsi(captured.stdout.text);
+      expect(output, contains('timings.parse=12ms'));
+      expect(output, contains('samples=[842µs, 2s]'));
+    });
+  });
+
   group('TerminalLogger theme modes', () {
     setUp(resetTerminalLoggerProbeCacheForTesting);
 
@@ -712,6 +779,26 @@ void main() {
       expect(output, isNot(contains('shared=zone')));
       expect(output, isNot(contains('shared=early')));
       expect(output, isNot(contains('chain=early')));
+    });
+
+    test('flattens deeply merged nested attrs from colliding layers', () {
+      final captured = captureTerminalOutput(() {
+        TerminalLogger.singleLine(stderrThreshold: null)
+            .withAttrs({
+              'db': {'host': 'db.internal', 'port': 5432},
+            })
+            .info(
+              'query',
+              attrs: {
+                'db': {'port': 6000},
+              },
+            );
+      });
+
+      final output = stripAnsi(captured.stdout.text);
+      expect(output, contains('db.host=db.internal'));
+      expect(output, contains('db.port=6000'));
+      expect(output, isNot(contains('db.port=5432')));
     });
 
     test(

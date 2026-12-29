@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
+import 'attr.dart';
 import 'color.dart';
 import 'emitter.dart';
 import 'level.dart';
@@ -311,14 +312,12 @@ final class Handler {
   Record _mergeZoneAttrs(Record record) {
     if (_zoneAttrs.isEmpty) return record;
     final zone = record.zone;
-    final merged = <String, Object?>{
+    final zoneAttrs = <String, Object?>{
       for (final MapEntry(:key, :value) in _zoneAttrs.entries)
         if (zone[value] != null) key: zone[value],
-      ...record.attrs,
     };
-    return merged.length == record.attrs.length
-        ? record
-        : record.copyWith(attrs: merged);
+    if (zoneAttrs.isEmpty) return record;
+    return record.copyWith(attrs: mergeAttrs(zoneAttrs, record.attrs));
   }
 }
 

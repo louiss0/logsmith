@@ -19,9 +19,17 @@ include: package:lints/recommended.yaml
 #   rules:
 #     - camel_case_types
 
-# analyzer:
-#   exclude:
-#     - path/to/excluded/files/**
+analyzer:
+  exclude:
+    # Integration recipe packages are separate pub packages with their own
+    # dependency lanes. They are analyzed and tested by tool/run_recipe_lanes.dart
+    # after their own `dart pub get`. The shared encoder under
+    # example/recipes/shared/ stays covered by root analysis.
+    - example/recipes/http/**
+    - example/recipes/dio/**
+    - example/recipes/bloc/**
+    - example/recipes/riverpod/**
+    - example/recipes/sentry/**
 
 # For more information about the core and recommended set of lints, see
 # https://dart.dev/go/core-lints

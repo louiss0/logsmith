@@ -1,5 +1,5 @@
-import 'dart:developer';
-import 'dart:isolate';
+import 'isolate_identity_capture_unsupported.dart'
+    if (dart.library.io) 'isolate_identity_capture_io.dart';
 
 /// Structured identity of the isolate that produced a record.
 ///
@@ -9,20 +9,21 @@ import 'dart:isolate';
 /// It is suitable for distinguishing simultaneously live isolates in
 /// practice, but it is not specified as a monotonic sequence. [vmId], when
 /// available, is the stronger canonical VM service token.
+///
+/// This type is portable immutable data. Capturing the current isolate is a
+/// native capability isolated behind a same-API leaf implementation; see
+/// [IsolateIdentity.capture].
 final class IsolateIdentity {
   /// Creates structured isolate identity metadata.
   const IsolateIdentity({required this.id, this.vmId, this.name});
 
-  /// Captures the identity of [Isolate.current].
-  factory IsolateIdentity.capture() {
-    final isolate = Isolate.current;
-    final vmId = Service.getIsolateId(isolate);
-    return IsolateIdentity(
-      id: _numericId(isolate, vmId),
-      vmId: vmId,
-      name: isolate.debugName,
-    );
-  }
+  /// Captures the identity of the current isolate.
+  ///
+  /// On native VM platforms this returns the current isolate's identity. On
+  /// platforms without isolate support, including browser JavaScript and Wasm
+  /// runtimes, this throws [UnsupportedError] because there is no isolate
+  /// identity to capture.
+  factory IsolateIdentity.capture() => captureIsolateIdentity();
 
   /// Stable process-local numeric token; see the class documentation.
   final int id;
@@ -38,12 +39,5 @@ final class IsolateIdentity {
   String get displayName {
     final label = name;
     return label == null || label.isEmpty ? '#$id' : '$label#$id';
-  }
-
-  static int _numericId(Isolate isolate, String? vmId) {
-    final serviceNumber = vmId == null
-        ? null
-        : int.tryParse(vmId.split('/').last);
-    return serviceNumber ?? isolate.controlPort.hashCode;
   }
 }

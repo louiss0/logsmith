@@ -6,15 +6,9 @@ import 'logfmt_encoder.dart';
 import 'mace_file_encoder.dart';
 import 'machine_schema.dart';
 import 'record.dart';
+import 'record_serializer.dart';
 
-/// Serializes one v2 [Record] into a complete event frame.
-///
-/// Frame terminators and document markers are part of the serialized result;
-/// delivery machinery is intentionally outside this seam.
-abstract interface class RecordSerializer {
-  /// Encodes [record] as one complete event frame.
-  String encode(Record record);
-}
+export 'record_serializer.dart';
 
 /// Serializes a v2 [Record] as a JSON event frame.
 ///

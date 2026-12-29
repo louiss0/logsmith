@@ -7,8 +7,12 @@
 /// writes, and delivering bytes intentionally remain the caller's
 /// responsibility.
 ///
-/// This import is independent of the primary logger API and deliberately does
-/// not expose handlers, sinks, stream policies, probes, or delivery machinery.
+/// This library is portable and independent of the primary logger API. It
+/// deliberately does not expose handlers, sinks, stream policies, probes, or
+/// delivery machinery. The abstract `RecordSerializer` seam is also exported
+/// by the portable core (`package:logsmith/logsmith_core.dart`) so portable
+/// output can accept caller-supplied serializers without importing concrete
+/// implementations.
 library;
 
 export 'src/isolate_identity.dart';

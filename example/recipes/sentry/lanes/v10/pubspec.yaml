@@ -1,0 +1,17 @@
+name: logsmith_recipe_sentry_v10
+description: Sentry v10 dependency lane for the logsmith Sentry integration recipe.
+publish_to: none
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  logsmith:
+    path: ../../../../..
+  logsmith_recipe_sentry:
+    path: ../..
+  sentry: ^10.10.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6

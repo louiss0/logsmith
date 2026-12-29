@@ -37,14 +37,13 @@ final class LoggerCore {
   final Map<String, Object?> _attrs;
 
   /// Validates and snapshots [attrs], then derives core state with those attrs
-  /// merged over earlier persistent attrs.
+  /// deep-merged over earlier persistent attrs.
   LoggerCore derive(Map<String, Object?> attrs) {
-    final normalized = normalizeAttrs(attrs);
     return LoggerCore._(
       captureCaller: captureCaller,
       captureIsolate: captureIsolate,
       zoneAttrs: _zoneAttrs,
-      attrs: {..._attrs, ...normalized},
+      attrs: mergeAttrs(_attrs, attrs),
     );
   }
 
@@ -62,7 +61,7 @@ final class LoggerCore {
       time: DateTime.now(),
       level: level,
       message: message,
-      attrs: {..._readZoneAttrs(zone), ..._attrs, ...attrs},
+      attrs: mergeAttrs(mergeAttrs(_readZoneAttrs(zone), _attrs), attrs),
       name: name,
       error: error,
       stackTrace: error != null && stackTrace == null
