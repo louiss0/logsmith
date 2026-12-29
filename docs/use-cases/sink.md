@@ -65,3 +65,10 @@ Exceptions thrown by the error hook itself are also contained and reported throu
 `SinkLogger` validates and snapshots attrs at both `log` and `withAttrs` boundaries, captures `StackTrace.current` when an error is supplied without a stack trace, and preserves explicit null attrs.
 
 `withAttrs` returns a derived `SinkLogger` with additional persistent attrs while preserving the primary sink, error sink, routing threshold, serializer, error hook, and logger name. Call-site attrs override persistent attrs with the same key.
+
+## Related guides
+
+- [Platform support and portable imports](platform.md) explains the `logsmith_core.dart` import and the narrow web-compatible claim.
+- [Testing with record capture and deterministic time](testing.md) covers `CallbackLogger` record capture and `SinkLogger` frame assertions.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) covers portable imports and sink output.
+- `example/sink_logger.dart` is a runnable, compile-checked example.

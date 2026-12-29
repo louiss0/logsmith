@@ -104,3 +104,10 @@ Timer family state is shared across grouped derivations, just as it is across `w
 ## Relationship to visual scopes
 
 Structural attr grouping is distinct from a visual scope. A visual scope is a named operational lifetime with membership and visual rendering; structural grouping is only nested-map construction. Visual scopes use the same structural mechanism under the reserved `logsmith.scope` namespace, and grouped attrs are always kept out of that reserved top-level structure.
+
+## Related guides
+
+- [Visual scopes](scopes.md) covers operational lifetimes and membership.
+- [Timers](timers.md) covers named timers and scoped operations that delegate through grouped loggers.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) covers the universal deep attr merge behavior change.
+- `example/structural_groups.dart` and `example/migration/deep_attr_merging.dart` are runnable, compile-checked examples.

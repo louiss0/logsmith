@@ -165,3 +165,9 @@ static T run<T>(
 - `StdioCapture` and `EnvironmentCapture` are native-only. They are exported only from `package:logsmith/logsmith.dart` and are not part of `package:logsmith/logsmith_core.dart`; the dependency-boundary check keeps the native stdio capture module out of the web-selected core graph.
 - Print capture covers Dart `print` only. It does not intercept direct `dart:io` `stdout`/`stderr` writes, direct browser `console.*` calls, or embedder-native output. Stdio capture covers Dart's `dart:io` seams only.
 - This is not a browser console destination claim. Browser runtime verification of the portable core is separate evidence from this feature.
+
+## Related guides
+
+- [Platform support and portable imports](platform.md) covers the portable core and native superset entrypoints.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) covers replacing application-local print/stdio interception helpers.
+- `example/environment_capture.dart` and `example/migration/environment_capture_replacement.dart` are runnable, compile-checked examples.

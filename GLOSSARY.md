@@ -83,6 +83,9 @@ The explicit mutable state object that governs runtime admission, pause/replay, 
 **Controlled logger**:
 A logger whose events are subject to a Runtime controller before delivery to an inner logger.
 
+**Repeat coalescing**:
+The Runtime controller behavior that suppresses consecutive repetitions of one effective event beyond its pass-through allowance within a sliding inactivity window and emits one structured summary when the burst ends. It is not general rate limiting of distinct events.
+
 **Repeat burst**:
 A consecutive sequence of events considered the same for repeat coalescing. A burst ends after a quiet period, when a different event arrives, or at a lifecycle boundary.
 

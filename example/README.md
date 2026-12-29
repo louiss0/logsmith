@@ -1,6 +1,6 @@
 # logsmith examples
 
-This directory contains small, runnable programs that demonstrate the public v2 loggers. Each example is intentionally practical rather than exhaustive: it shows where the logger fits, how structured attrs flow through it, and which lifecycle or output behavior matters in real applications.
+This directory contains small, runnable programs that demonstrate the public logsmith loggers and v3 features. Each example is intentionally practical rather than exhaustive: it shows where the logger fits, how structured attrs flow through it, and which lifecycle or output behavior matters in real applications.
 
 Run examples from the repository root after fetching dependencies:
 
@@ -20,7 +20,9 @@ dart run example/terminal_logger.dart
 | `composite_logger.dart` | `CompositeLogger` | Fan-out of the same event to terminal output and a JSON Lines file, including composite lifecycle handling. |
 | `async_logger.dart` | `AsyncLogger` | Bounded asynchronous delivery to a file, delivery-error observation, and deterministic shutdown with `close()`. |
 | `callback_logger.dart` | `CallbackLogger` | Exporting immutable `Record` values to application code for metrics and warning/error alerting. |
-| `custom_logger.dart` | custom `Logger` | Controlled inheritance: a filtering logger that wraps another logger and only forwards warning-or-more-severe events. |
+| `custom_logger.dart` | `RuntimeController`, `ControlledLogger`, custom `Logger` | Runtime control for generic filtering (`RuntimeController` plus `ControlledLogger`) instead of a handwritten minimum-level logger, plus controlled inheritance for a legitimate custom destination that follows the logger contract. |
+| `custom_levels.dart` | `Level.custom`, `Logger` extension methods | Application-defined severities and extension methods: numeric ordering with built-in levels, runtime filtering, and preserved name/value in structured output. |
+| `testing_records.dart` | `CallbackLogger`, `SilentLogger`, `ManualTimeSource`, `TimerLogger`, `RuntimeController` | Testing patterns: immutable `Record` capture and assertions, `SilentLogger` validation without output, and deterministic timer durations and repeat-coalescing windows with `ManualTimeSource`. |
 | `portable_core.dart` | `CallbackLogger`, `CompositeLogger`, `AsyncLogger`, `SilentLogger` | The portable `logsmith_core.dart` import: composition and record capture without native destinations, plus portable serialization from `serialization.dart`. |
 | `environment_capture.dart` | `PrintCapture`, `StdioCapture`, `EnvironmentCapture` | Scoped environment bridging: converting Dart `print` output, native `stdout`/`stderr` writes, and combined print plus stdio output into structured records; redirect versus tee, async capture, and output outside the capture region. |
 | `sink_logger.dart` | `SinkLogger` | Explicit primary/error `StringSink` routing in the portable core, compact JSON framing, custom serializer injection, an all-primary null threshold, and derived persistent attrs. |
@@ -66,7 +68,7 @@ Recipe packages are added under one directory per family:
 | --- | --- | --- |
 | HTTP client (`package:http`) | exact `http: 1.7.0` | [`recipes/http/`](recipes/http/README.md) |
 | Dio | exact `dio: 5.11.1` | [`recipes/dio/`](recipes/dio/README.md) |
-| Bloc | exact `bloc: 9.2.2` | `recipes/bloc/` |
+| Bloc | exact `bloc: 9.2.2` | [`recipes/bloc/`](recipes/bloc/README.md) |
 | Riverpod | exact `riverpod: 3.5.0` | [`recipes/riverpod/`](recipes/riverpod/README.md) |
 | Sentry | floating major lanes `sentry: ^9.30.2` and `sentry: ^10.10.0` | [`recipes/sentry/`](recipes/sentry/README.md) with `lanes/v9/` and `lanes/v10/` |
 
@@ -574,11 +576,16 @@ Flutter are not required. Recipe details live in
 - `FileLogger`, `CompositeLogger`, and `AsyncLogger` expose lifecycle behavior. Use `flush()`/`close()` at correctness-sensitive shutdown boundaries; closing an async logger also closes its inner logger when supported.
 - `SilentLogger` still validates and accepts events, but writes nothing. This makes it useful when logging is optional rather than when output merely needs filtering.
 - Environment capture is explicit scoped composition. `PrintCapture` is portable; `StdioCapture` and `EnvironmentCapture` are native-only and exported only from `package:logsmith/logsmith.dart`. Capture never flushes or closes the destination logger or the real process streams, and nested scopes are innermost-wins.
+- Generic filtering belongs to `RuntimeController` plus `ControlledLogger`, not to a handwritten minimum-level logger. Controlled inheritance is for legitimate custom destinations or consumers.
+- Tests use `CallbackLogger` for immutable `Record` capture, `SilentLogger` for validation without output, handwritten controlled-inheritance fakes for custom destinations, and `ManualTimeSource` for deterministic timer and repeat-coalescing behavior. There is no public mock type and no `testing.dart` utility; see `docs/use-cases/testing.md`.
+- Custom severities are application-defined `Level.custom` values with application constants and extension methods; they are not tags or categories and there is no mutable log-type registry.
 
 ## Other files in this directory
 
 - `logsmith_example.dart` is a compact API tour combining several destinations.
-- `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md` plus `deep_attr_merging.dart`, which shows the v2-to-v3 nested attr collision behavior change.
+- `migration/` contains compile-checked examples that accompany `docs/migration-v1-to-v2.md` and `docs/migration-v2-to-v3.md`:
+  - v1-to-v2: `terminal_and_injection.dart`, `machine_file_async.dart`, `composition_custom_serialization.dart`.
+  - v2-to-v3: `deep_attr_merging.dart` (nested attr collision change), `runtime_control_filtering.dart` (replacing handwritten minimum-level filtering), `repeat_coalescing.dart` (replacing ad-hoc repeated-message handling), `portable_imports.dart` (portable `logsmith_core.dart` and `serialization.dart` imports), `environment_capture_replacement.dart` (replacing application-local print/stdio interception helpers), and `timer_scope_composition.dart` (timer, scope, grouping, control, and async composition).
 - `recipes/` contains the shared debug payload encoder and the copyable integration recipe packages described above.
 - `prototype_border_themes.dart` is a design prototype for comparing boxed-border glyphs, not a recommended application pattern.
 
