@@ -68,6 +68,24 @@ void main() {
           'db': {'rows': 3},
         });
 
+        final scopedLogger = CallbackLogger((_) {}, name: 'scoped');
+        final ScopeLogger scope = scopedLogger.startScope(
+          'checkout',
+          attrs: {'order_id': 'ord-1'},
+        );
+        final ScopeLogger derivedScope = scope.withAttrs({
+          'service': 'billing',
+        });
+        final ScopeLogger nestedScope = derivedScope.startScope('payment');
+        nestedScope.cancel(attrs: {'reason': 'superseded'});
+        scope.end();
+        expect(scope, isA<ScopeLogger>());
+        expect(scopedLogger.scope('lexical', (scope) => scope.name), 'scoped');
+        expect(await scopedLogger.scopeAsync('async', (_) async => 2), 2);
+        final timedScope = timed.startScope('checkout');
+        timedScope.startTimer('load').end();
+        timedScope.end();
+
         final constructorTearOffs = <Object>[
           TerminalLogger.singleLine,
           TerminalLogger.multiline,
