@@ -1,6 +1,6 @@
 name: logsmith
-description: A declarative structured-logging library — typed attrs, themed output, six formats (text, JSON, YAML, TOML, Mace, logfmt), and categorical stdout/stderr routing.
-version: 2.0.0
+description: Structured logging for Dart with terminal, machine, and file loggers, typed attrs, runtime control, timers, scopes, environment capture, and a portable core.
+version: 3.0.0
 repository: https://github.com/louiss0/logsmith
 issue_tracker: https://github.com/louiss0/logsmith/issues
 topics:
