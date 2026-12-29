@@ -342,6 +342,7 @@ void main() {
           'example/custom_logger.dart',
           'example/portable_core.dart',
           'example/sink_logger.dart',
+          'example/manual_time_source.dart',
         ];
         for (final path in examples) {
           expect(File(path).existsSync(), isTrue, reason: '$path must exist');
