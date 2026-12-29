@@ -64,8 +64,16 @@ Adapter output failures and drops are contained. When no error hook is configure
 
 Output failures on either path never escape the logging call. The zone-scoped `runWithAdapterDiagnosticSink` test seam is internal and is not part of the public logger API.
 
+## Web-compatible support claim
+
+`package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` are web-compatible: the portable core and record serialization are verified in browser JavaScript and Wasm runtimes.
+
+- The browser behavior suite under `browser_test/` exercises portable records and deep attr merging, composition adapters, runtime control with pause/replay and repeat coalescing, timers, structural grouping, visual scopes, `SinkLogger`, concrete serializers, `PrintCapture`, and `IsolateIdentity` web behavior.
+- Local verification ran the suite in Microsoft Edge (Chromium) 159 on Windows with Dart `3.13.2` under both `dart2js` (`dart test browser_test -p edge -c dart2js`) and `dart2wasm` (`dart test browser_test -p chrome -c dart2wasm` with `CHROME_EXECUTABLE` pointing at the Edge binary).
+- `.github/workflows/ci.yml` configures the same suite in Chrome on `ubuntu-latest` with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`. That exact Ubuntu Chrome matrix is defined in CI and has not been executed in this local environment.
+
+This is a narrow claim. It is not a browser support claim for `package:logsmith/logsmith.dart` (the native superset), not a Node support claim, and not a browser-console destination claim. Native destinations such as `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, and `EnvironmentCapture` remain absent from the portable core. Browser visual rendering, browser console grouping or styling, severity-to-console-method semantics, and direct browser `console.*` capture are not claimed. Integration recipes are VM-tested only; they may say adapter logic avoids `dart:io`, but no recipe makes an end-to-end browser behavior claim.
+
 ## Verification boundary
 
-The repository verifies that the web-selected import graph for `package:logsmith/logsmith_core.dart` avoids web-incompatible platform libraries (`dart:io`, `dart:isolate`, `dart:ffi`, `dart:mirrors`) and external packages. The automated dependency-boundary test also checks that conditional implementation stays confined to the isolate-capture and fallback-diagnostics leaves and that both branches of each leaf expose the same API.
-
-That import-graph check is not a browser support claim. Browser JavaScript and Wasm runtime verification requires separate runtime evidence; until that evidence is recorded, this documentation does not claim that the portable core or serialization API is web-compatible, and it makes no Node, full-package browser, or browser-console destination claim.
+The repository verifies that the web-selected import graph for `package:logsmith/logsmith_core.dart` avoids web-incompatible platform libraries (`dart:io`, `dart:isolate`, `dart:ffi`, `dart:mirrors`) and external packages, and that the web-selected import graph for `package:logsmith/serialization.dart` also avoids those platform libraries, including its TOML dependency's web-selected loader. The automated dependency-boundary test covers every current portable core module and serialization module, and checks that conditional implementation stays confined to the isolate-capture and fallback-diagnostics leaves and that both branches of each leaf expose the same API.

@@ -49,7 +49,9 @@ void main() {
 }
 ```
 
-`IsolateIdentity` is portable immutable data. Capturing the current isolate remains a native capability: `IsolateIdentity.capture()` keeps native VM behavior and throws `UnsupportedError` on platforms without isolate support. Adapter fallback diagnostics write to native stderr where available and fall back to portable `print` otherwise. Browser runtime compatibility is not claimed here; it requires separate runtime verification. See [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md).
+`IsolateIdentity` is portable immutable data. Capturing the current isolate remains a native capability: `IsolateIdentity.capture()` keeps native VM behavior and throws `UnsupportedError` on platforms without isolate support. Adapter fallback diagnostics write to native stderr where available and fall back to portable `print` otherwise.
+
+`package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` are web-compatible: the portable core and record serialization are verified in browser JavaScript and Wasm runtimes by the `browser_test/` suite. Local verification ran the suite in Microsoft Edge (Chromium) under both `dart2js` and `dart2wasm`; CI is configured to run the same suite in Chrome on Ubuntu with Dart `3.13.2` and `stable` under both compilers. Native destinations (`TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`) remain native-only and are absent from the portable core. This is not a Node support claim, a full-package browser-support claim, or a browser-console destination claim, and integration recipes remain VM-tested only. See [Platform support and portable imports](https://github.com/louiss0/logsmith/blob/main/docs/use-cases/platform.md).
 
 ## Environment capture
 
