@@ -13,6 +13,9 @@
 ///   disabled logging, and caller-supplied text sinks.
 /// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
 ///   region into ordinary records.
+/// - [StdioCapture] and [EnvironmentCapture] are native-only scoped capture
+///   helpers for `dart:io` `stdout`/`stderr` writes and combined print plus
+///   stdio capture.
 ///
 /// Applications that only need the portable event model and composition can
 /// import `package:logsmith/logsmith_core.dart` instead. Native usage keeps
@@ -39,5 +42,6 @@ export 'src/v2/file_logger.dart'
 export 'src/v2/file_text_encoder.dart' show FileTextLayout;
 export 'src/v2/logfmt_encoder.dart' show LogfmtNewlineMode;
 export 'src/v2/machine_logger.dart' show MachineLogger;
+export 'src/v2/stdio_capture.dart' show EnvironmentCapture, StdioCapture;
 export 'src/v2/terminal_logger.dart'
     show TerminalColorMode, TerminalLogger, TerminalThemeMode;
