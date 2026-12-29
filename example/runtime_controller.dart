@@ -5,8 +5,9 @@ import 'package:logsmith/logsmith_core.dart';
 /// `RuntimeController` owns admission state for one controlled pipeline and
 /// `ControlledLogger` applies it around an inner logger. This example covers
 /// numeric level filtering, the disabled state, pause with a bounded replay
-/// buffer, counters and hooks, and compositional placement around asynchronous
-/// and composite loggers.
+/// buffer, repeat coalescing with deterministic `ManualTimeSource` windows,
+/// counters and hooks, and compositional placement around asynchronous and
+/// composite loggers.
 ///
 /// Repeat coalescing is configured through `controller.repeatPolicy` with a
 /// `RepeatCoalescingPolicy`; its default is disabled, so no event is
@@ -14,6 +15,7 @@ import 'package:logsmith/logsmith_core.dart';
 Future<void> main() async {
   _levelAndDisabledControls();
   _pauseAndReplay();
+  _repeatCoalescing();
   await _composedControl();
 }
 
@@ -87,6 +89,53 @@ void _pauseAndReplay() {
     'replayed delivery: '
     '${records.map((record) => '${record.level.name}:${record.message}').join(', ')}',
   );
+  print('counters: ${controller.counters}');
+}
+
+void _repeatCoalescing() {
+  final time = ManualTimeSource();
+  final records = <Record>[];
+  final controller = RuntimeController(timeSource: time)
+    ..repeatPolicy = const RepeatCoalescingPolicy(
+      window: Duration(seconds: 5),
+      passThrough: 2,
+    )
+    ..onCoalesced = (record) {
+      print('coalesced ${record.level.name}:${record.message}');
+    };
+  final log = ControlledLogger(
+    CallbackLogger(records.add, name: 'worker'),
+    controller: controller,
+  );
+  final retry = log.withAttrs({'component': 'retry'});
+
+  // The first two consecutive copies pass through; later matching repeats are
+  // suppressed and counted.
+  log
+    ..warning('disk almost full')
+    ..warning('disk almost full')
+    ..warning('disk almost full')
+    ..warning('disk almost full');
+
+  // A different effective event is never rate-limited. It ends the prior
+  // burst, resolving that burst's summary before delivering the new event.
+  retry.info('retry scheduled', attrs: {'attempt': 1});
+  retry.info('retry scheduled', attrs: {'attempt': 1});
+  retry.info('retry scheduled', attrs: {'attempt': 1});
+
+  // Deterministic time advances past the quiet window and emits the summary
+  // for the second burst.
+  time.advance(const Duration(seconds: 5));
+
+  for (final record in records) {
+    final attrs = Map<String, Object?>.of(record.attrs);
+    final logsmith = attrs.remove('logsmith');
+    final repeat = logsmith is Map<String, Object?> ? logsmith['repeat'] : null;
+    print(
+      '${record.level.name}:${record.message} '
+      'attrs=$attrs repeat=$repeat',
+    );
+  }
   print('counters: ${controller.counters}');
 }
 
