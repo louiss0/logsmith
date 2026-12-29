@@ -8,9 +8,9 @@
 /// - [MachineLogger] writes explicit JSON or logfmt for machine consumers.
 /// - [FileLogger] writes complete event frames to JSON, text, logfmt, YAML,
 ///   TOML, or Mace artifacts.
-/// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
-///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
-///   logging.
+/// - [CompositeLogger], [AsyncLogger], [CallbackLogger], [SilentLogger], and
+///   [SinkLogger] cover fan-out, bounded asynchronous delivery, custom output,
+///   disabled logging, and caller-supplied text sinks.
 ///
 /// Applications that only need the portable event model and composition can
 /// import `package:logsmith/logsmith_core.dart` instead. Native usage keeps

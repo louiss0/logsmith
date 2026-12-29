@@ -10,6 +10,8 @@
 /// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
 ///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
 ///   logging.
+/// - [SinkLogger] writes complete serialized frames to caller-supplied primary
+///   and error text sinks with severity-aware routing.
 /// - [RecordSerializer] is the abstract serialization seam used by portable
 ///   sink output. Concrete serializers remain documented through
 ///   `package:logsmith/serialization.dart`.
@@ -33,3 +35,4 @@ export 'src/v2/adapters.dart'
 export 'src/v2/logger.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';
+export 'src/v2/sink_logger.dart';

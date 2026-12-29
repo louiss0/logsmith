@@ -38,6 +38,26 @@ void main() {
     );
 
     test(
+      'exposes SinkLogger with portable sinks, routing, and serializer seam',
+      () {
+        final primary = StringBuffer();
+        final errors = StringBuffer();
+        final log = SinkLogger(
+          primary,
+          errorSink: errors,
+          serializer: const _LineSerializer(),
+          name: 'portable',
+        );
+
+        log.info('accepted', attrs: {'ok': true});
+        log.warning('routed');
+
+        expect(primary.toString(), 'INFO accepted\n');
+        expect(errors.toString(), 'WARN routed\n');
+      },
+    );
+
+    test(
       'exposes portable levels, custom levels, and isolate identity data',
       () {
         const custom = Level.custom(2, 'NOTICE');
@@ -84,12 +104,24 @@ void main() {
   );
   final AsyncErrorHandler asyncHandler = (error, stackTrace) {};
   final CallbackErrorHandler callbackHandler = (error, stackTrace) {};
+  final SinkErrorHandler sinkHandler = (error, stackTrace) {};
   final logger = CompositeLogger([
     CallbackLogger((record) {}, onError: callbackHandler),
     AsyncLogger(log, capacity: 2, onError: asyncHandler),
   ]);
   logger.warning('warn');
-  print('${const CustomSerializer().encode(record)}${logger.name}');
+  final primary = StringBuffer();
+  final errors = StringBuffer();
+  final sinkLogger = SinkLogger(
+    primary,
+    errorSink: errors,
+    errorThreshold: Level.warning,
+    serializer: const CustomSerializer(),
+    onError: sinkHandler,
+    name: 'sink',
+  ).withAttrs({'service': 'test'});
+  sinkLogger.warning('routed');
+  print('${const CustomSerializer().encode(record)}${logger.name}$sinkLogger');
 }
 ''');
 
