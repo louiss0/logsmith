@@ -10,6 +10,10 @@
 /// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
 ///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
 ///   logging.
+/// - [RuntimeController], [ControlledLogger], [RepeatCoalescingPolicy], and
+///   [RuntimeControlCounters] provide explicit runtime control: numeric
+///   minimum-level filtering, disabled delivery, pause with bounded replay,
+///   repeat coalescing configuration, counters, and optional hooks.
 /// - [SinkLogger] writes complete serialized frames to caller-supplied primary
 ///   and error text sinks with severity-aware routing.
 /// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
@@ -48,6 +52,7 @@ export 'src/v2/logger.dart';
 export 'src/v2/print_capture.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';
+export 'src/v2/runtime_control.dart';
 export 'src/v2/sink_logger.dart';
 export 'src/v2/time_source.dart';
 export 'src/v2/timers.dart' show TimerHandle, TimerLogger, TimerOperations;
