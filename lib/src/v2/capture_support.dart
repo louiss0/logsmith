@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import '../level.dart';
 import 'fallback_diagnostics.dart';
+import 'logger.dart';
 
 /// Called when an environment-capture conversion or destination failure occurs.
 ///
@@ -52,6 +54,45 @@ CaptureRecursionGuard captureGuardFor(Zone zone) {
   final existing = zone[captureRecursionGuardKey];
   if (existing is CaptureRecursionGuard) return existing;
   return CaptureRecursionGuard();
+}
+
+/// Builds the zone print hook shared by print capture and the combined
+/// environment bridge.
+///
+/// The hook converts each `print` line into one record for [destination] with
+/// [severity] and capture source `print`. While [guard] is active, output
+/// bypasses capture and is forwarded to the parent print delegate. When [tee]
+/// is true, the line is converted first and then forwarded to the parent print
+/// delegate.
+ZoneSpecification printCaptureZoneSpecification({
+  required Logger destination,
+  required Level severity,
+  required bool tee,
+  required CaptureErrorHandler? onError,
+  required CaptureRecursionGuard guard,
+}) {
+  return ZoneSpecification(
+    print: (self, parent, zone, line) {
+      if (guard.isActive) {
+        parent.print(zone, line);
+        return;
+      }
+      guard.guard(() {
+        try {
+          destination.log(
+            severity,
+            line,
+            attrs: const {captureSourceAttrKey: 'print'},
+          );
+        } catch (error, stackTrace) {
+          reportCaptureFailure(onError, error, stackTrace);
+        }
+      });
+      if (tee) {
+        parent.print(zone, line);
+      }
+    },
+  );
 }
 
 /// Reports a contained capture failure through [onError] or fallback
