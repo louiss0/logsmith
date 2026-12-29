@@ -10,6 +10,9 @@
 /// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
 ///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
 ///   logging.
+/// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
+///   region into ordinary records without global monkey-patching or browser
+///   console interception claims.
 /// - [RecordSerializer] is the abstract serialization seam used by portable
 ///   sink output. Concrete serializers remain documented through
 ///   `package:logsmith/serialization.dart`.
@@ -30,6 +33,8 @@ export 'src/v2/adapters.dart'
         CallbackLogger,
         CompositeLogger,
         SilentLogger;
+export 'src/v2/capture_support.dart' show CaptureErrorHandler;
 export 'src/v2/logger.dart';
+export 'src/v2/print_capture.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';

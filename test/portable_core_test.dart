@@ -84,12 +84,20 @@ void main() {
   );
   final AsyncErrorHandler asyncHandler = (error, stackTrace) {};
   final CallbackErrorHandler callbackHandler = (error, stackTrace) {};
+  final CaptureErrorHandler captureHandler = (error, stackTrace) {};
   final logger = CompositeLogger([
     CallbackLogger((record) {}, onError: callbackHandler),
     AsyncLogger(log, capacity: 2, onError: asyncHandler),
   ]);
+  final captured = PrintCapture.run(
+    logger,
+    () => 'captured',
+    severity: Level.debug,
+    tee: true,
+    onError: captureHandler,
+  );
   logger.warning('warn');
-  print('${const CustomSerializer().encode(record)}${logger.name}');
+  print('${const CustomSerializer().encode(record)}${logger.name}$captured');
 }
 ''');
 
