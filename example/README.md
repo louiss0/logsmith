@@ -66,7 +66,7 @@ Recipe packages are added under one directory per family:
 | HTTP client (`package:http`) | exact `http: 1.7.0` | [`recipes/http/`](recipes/http/README.md) |
 | Dio | exact `dio: 5.11.1` | `recipes/dio/` |
 | Bloc | exact `bloc: 9.2.2` | `recipes/bloc/` |
-| Riverpod | exact `riverpod: 3.5.0` | `recipes/riverpod/` |
+| Riverpod | exact `riverpod: 3.5.0` | [`recipes/riverpod/`](recipes/riverpod/README.md) |
 | Sentry | floating major lanes `sentry: ^9.30.2` and `sentry: ^10.10.0` | `recipes/sentry/` with `lanes/v9/` and `lanes/v10/` |
 
 The shared recipe layout is:
@@ -208,6 +208,93 @@ make no external network calls:
 
 ```sh
 cd example/recipes/http
+dart pub get
+dart analyze
+dart test
+```
+
+### Riverpod recipe (`package:riverpod`)
+
+[`recipes/riverpod/`](recipes/riverpod/README.md) is the compile-checked
+Riverpod recipe package, tested against exact `riverpod: 3.5.0` on the Dart VM.
+Riverpod 2.x is unsupported because observer signatures are source-incompatible.
+The recipe is pure Dart, application-owned, and installed explicitly in the
+root `ProviderContainer(observers: ...)` or Flutter `ProviderScope(observers:
+...)`; no Flutter helper or CI variant is included.
+
+| Variant | Class | Records |
+| --- | --- | --- |
+| Normal | `RiverpodLoggingObserver` | Metadata-only container/provider lifecycle records. |
+| Debug | `DebugRiverpodLoggingObserver` | Same metadata plus bounded/redacted previews of callback-carried values and caller-sanitized error message previews. |
+| Experimental mutation | `ExperimentalMutationLoggingObserver` | Separate typed-normal mutation lifecycle records; requires `package:riverpod/experimental/mutation.dart`. |
+
+Root-only installation is canonical because child containers and scopes inherit
+parent observers by concatenating observer lists without deduplication. Do not
+install the same observer instance again in a descendant scope; deliberate
+additional child observers and overlap remain application-owned. Observer
+registration is constructor-fixed; runtime level/off/pause/repeat behavior
+belongs to a downstream `RuntimeController`.
+
+```dart
+import 'package:logsmith/logsmith.dart';
+import 'package:logsmith_recipe_riverpod/logsmith_recipe_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
+
+final log = TerminalLogger.singleLine(name: 'riverpod');
+final observer = RiverpodLoggingObserver(logger: log);
+final container = ProviderContainer(observers: [observer]);
+// Flutter: ProviderScope(observers: [observer], child: app)
+```
+
+The stable recipe emits container create/dispose and provider
+add/update/fail/dispose/unmount by default, keeping dispose and unmount
+distinct. Severity maps container create/dispose to `info`, provider
+add/update/dispose/unmount to `debug`, and provider failure to `error`.
+Messages are fixed low-cardinality phrases.
+
+Normal attrs live under one nested `riverpod` object with stable snake_case
+keys: `kind`, generated `container_id` and `provider_id`, `provider_type` and
+`provider_name` when available, `family` presence plus `family_argument_type`,
+`previous_type`/`new_type` (and `value_type` for adds), `AsyncValue` phase
+(`*_async_phase`) plus typed inner-error facts (`*_async_error_type`,
+`*_async_error_category`), mutation metadata when a mutation caused the event,
+and typed `error` facts (`type`, `category`) for failures. Normal records never
+include raw values, raw family arguments, raw mutation keys, object graphs,
+automatic `toString()`, raw error objects/messages, or stack traces. The
+`container_id` + `provider_id` pair is the lifecycle correlation boundary; no
+generation ID is invented because Riverpod exposes none publicly.
+
+`AsyncError` state updates remain `debug` state-transition records carrying
+phase/type metadata only; `providerDidFail` owns error detail at `error`
+severity. One async failure can produce both records; no hidden causal
+deduplication is attempted.
+
+Volume is controlled by an immutable `RiverpodCategoryMask` (default all)
+followed by one synchronous pre-encoding `RiverpodLogFacts` predicate (default
+allow-all). Predicate, ID-generation, metadata, encoding, sanitization, and
+logging failures are contained and reported through the optional `onError`
+hook; they never propagate into Riverpod or alter provider behavior. The
+`DebugRiverpodLoggingObserver` uses the shared conservative
+`debug_payload_encoder.dart` (copied alongside the recipe) for bounded,
+redacted `value_preview`/`previous_preview`/`new_preview` payloads, handles
+`AsyncValue` phase-aware (loading has no payload, data encodes the inner value,
+error carries typed facts plus an optional caller-sanitized bounded
+`*_async_message_preview`), passes original stack traces only through
+`Logger.log(stackTrace:)` while leaving `Logger.log(error:)` empty, and emits
+error message previews only through a caller-supplied sanitizer.
+
+The experimental mutation variant imports
+`package:riverpod/experimental/mutation.dart` and is intentionally not exported
+from the main recipe barrel. Its minor-version breakage risk is explicit; it
+covers mutation start/success/error/reset with typed metadata only (no
+mutation-debug variant is compile-checked). See
+[`recipes/riverpod/README.md`](recipes/riverpod/README.md) for the full schema,
+limitations, and mutation guidance.
+
+Run the Riverpod recipe tests from its directory or through the lane runner:
+
+```sh
+cd example/recipes/riverpod
 dart pub get
 dart analyze
 dart test

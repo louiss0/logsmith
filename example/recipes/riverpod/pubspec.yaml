@@ -1,0 +1,14 @@
+name: logsmith_recipe_riverpod
+description: Compile-checked Riverpod integration recipe for logsmith provider lifecycle logging.
+publish_to: none
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  logsmith:
+    path: ../../..
+  riverpod: 3.5.0
+
+dev_dependencies:
+  test: ^1.25.6
