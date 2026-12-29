@@ -93,6 +93,31 @@ void main() {
       );
     });
 
+    test('debug recipe copies match the shared encoder verbatim', () {
+      final shared = File('example/recipes/shared/debug_payload_encoder.dart')
+          .readAsStringSync();
+      final copies = Directory('example/recipes')
+          .listSync()
+          .whereType<Directory>()
+          .map((dir) => File('${dir.path}/lib/debug_payload_encoder.dart'))
+          .where((file) => file.existsSync())
+          .toList();
+
+      expect(
+        copies,
+        isNotEmpty,
+        reason: 'debug recipes copy the shared encoder alongside their source',
+      );
+      for (final copy in copies) {
+        expect(
+          copy.readAsStringSync(),
+          shared,
+          reason:
+              '${copy.path} must stay a verbatim copy of the shared encoder',
+        );
+      }
+    });
+
     test(
       'compile-checked encoder example runs without network access',
       () async {
