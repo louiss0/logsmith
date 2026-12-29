@@ -150,6 +150,77 @@ Tests use controlled in-process fakes and make no external network calls; only
 `dart analyze`, and `dart test` workflow and runs the same lane runner in a
 separate job.
 
+### Bloc recipe
+
+`recipes/bloc/` is the application-owned pure-Dart `BlocObserver` recipe,
+verified against `bloc: 9.2.2` on the Dart VM. It depends only on pure-Dart
+`package:bloc` and `package:logsmith/logsmith_core.dart`; `flutter_bloc` and
+Flutter are not required. Recipe details live in
+[`recipes/bloc/README.md`](recipes/bloc/README.md).
+
+- **Installation ownership:** the recipe never mutates the global
+  `Bloc.observer` slot. Applications install the observer explicitly before
+  constructing the blocs or cubits that should be observed and compose with an
+  existing observer through Bloc's first-party `MultiBlocObserver`. In
+  `bloc` 9.2.2 each `BlocBase` captures `Bloc.observer` at construction time,
+  so late installation excludes pre-existing instances rather than observing
+  them retroactively. Tests that install an observer save and restore
+  `Bloc.observer` in their own harness.
+- **Coverage:** `onCreate`, `onEvent`, `onTransition`, `onChange`, `onDone`,
+  `onError`, and `onClose` are all implemented and enabled by default.
+  `transition` and `change` are intentionally distinct records with no hidden
+  deduplication, and no synthetic initial transition or change is emitted.
+  There is no automatic handler duration and no hidden ordering inference.
+- **Volume control:** an immutable `BlocObservationMask` selects categories,
+  followed by one synchronous pre-encoding `predicate` that receives the
+  callback category, live bloc/event/transition/change/error/state objects, and
+  safe metadata. Predicate failure suppresses the record, is contained, and is
+  reportable through the optional failure hook. There is no sampling and no
+  mutable observer control plane; dynamic level/off/pause/repeat behavior
+  belongs to `RuntimeController` downstream of the observer.
+- **Schema and severity:** normal records carry typed metadata only under the
+  nested `bloc` attr: `kind`, `bloc_type`, `bloc_id`, `event_type`,
+  `event_object_id`, `initial_state_type`, `current_state_type`,
+  `next_state_type`, `error_type`, and `error_category`. Messages are fixed
+  low-cardinality phrases. `create` and `close` are `info`; `event`,
+  `transition`, `change`, and successful `done` are `debug`; `onError` and
+  error-carrying `onDone` are `error`. Normal records never call `toString()`
+  on application objects and never copy object graphs, raw errors, raw error
+  messages, or stack traces. `onError` and error-carrying `onDone` are distinct
+  records and one uncaught handler error can produce both.
+- **Identity:** `bloc_id` and `event_object_id` are opaque process-local
+  best-effort-unique values with injectable generation. IDs are assigned
+  lazily at the first admitted observation, after the mask and predicate.
+  Identity-capable event objects correlate across `onEvent`, `Transition`, and
+  `onDone`; reused and const-canonicalized objects intentionally share an ID,
+  and equal-but-distinct objects receive distinct IDs. `null`, strings,
+  numbers, booleans, and records receive no event object ID. `onChange` gains
+  no inferred event identity. IDs are event-object correlation, not submission
+  or handler-operation IDs, and carry no cross-process meaning.
+- **Debug variant:** `LogsmithBlocDebugObserver` copies the shared conservative
+  `debug_payload_encoder.dart` alongside the recipe and encodes every
+  callback-carried slot (`event`, `initial_state`, `current_state`,
+  `next_state`) synchronously with the locked bounds, cycle protection,
+  stable markers, and recursive sensitive-key redaction. Custom objects stay
+  type-only unless copied recipe code explicitly converts them. Encoding
+  failure drops only the optional payload slot while safe metadata stays.
+  Error-carrying debug records pass the original framework stack trace only
+  through `stackTrace:` and leave `error:` empty; `error_message_preview`
+  appears only from an explicit caller-supplied sanitizer, bounded with the
+  encoder's string limit. Without a sanitizer, previews are omitted.
+- **Containment:** predicate, identity, encoding, and logging failures never
+  propagate back into Bloc and never change event processing, state emission,
+  or close behavior. Each contained failure is reported to an optional failure
+  hook with a stage and safe context; a throwing hook is itself contained.
+- **Verification:** `dart run tool/run_recipe_lanes.dart` runs
+  `dart pub get`, `dart analyze`, and `dart test` in `recipes/bloc/` and prints
+  the resolved `bloc` version. Controlled in-process tests cover installation
+  timing, `MultiBlocObserver` composition, every callback, severity and schema
+  mapping, mask and predicate behavior, predicate failure containment, identity
+  reuse and correlation, unsupported values, debug encoding, redaction,
+  bounds, synchronous snapshots, encoding failure containment, stack trace and
+  error preview policy, and the documented `bloc` 9.2.2 version evidence.
+
 ## Behavior worth noticing
 
 - All loggers share the same call pattern: `trace`, `debug`, `info`, `success`, `warning`, `error`, and `fatal` forward to the primitive `log` method.

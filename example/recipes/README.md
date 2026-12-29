@@ -30,3 +30,8 @@ The shared debug payload encoder is documented in
 [`../README.md#shared-debug-payload-encoder`](../README.md#shared-debug-payload-encoder)
 and tested from the root test suite at
 `test/recipes/debug_payload_encoder_test.dart`.
+
+Implemented recipe families:
+
+- [`bloc/`](bloc/README.md) — application-owned pure-Dart `BlocObserver`
+  recipe (normal and debug variants) verified against `bloc: 9.2.2`.
