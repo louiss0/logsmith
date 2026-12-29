@@ -1,6 +1,50 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
+
+/// Every module in the portable core's web-selected import graph.
+const _portableCoreModules = [
+  'lib/logsmith_core.dart',
+  'lib/src/attr.dart',
+  'lib/src/isolate_identity.dart',
+  'lib/src/isolate_identity_capture_unsupported.dart',
+  'lib/src/level.dart',
+  'lib/src/v2/adapters.dart',
+  'lib/src/v2/capture_support.dart',
+  'lib/src/v2/fallback_diagnostics.dart',
+  'lib/src/v2/fallback_diagnostics_print.dart',
+  'lib/src/v2/grouping.dart',
+  'lib/src/v2/logger.dart',
+  'lib/src/v2/logger_core.dart',
+  'lib/src/v2/print_capture.dart',
+  'lib/src/v2/record.dart',
+  'lib/src/v2/record_serializer.dart',
+  'lib/src/v2/repeat_identity.dart',
+  'lib/src/v2/runtime_control.dart',
+  'lib/src/v2/scopes.dart',
+  'lib/src/v2/sink_logger.dart',
+  'lib/src/v2/time_source.dart',
+  'lib/src/v2/timers.dart',
+];
+
+/// Every logsmith module in the serialization library's web-selected graph.
+const _serializationModules = [
+  'lib/serialization.dart',
+  'lib/src/attr.dart',
+  'lib/src/isolate_identity.dart',
+  'lib/src/isolate_identity_capture_unsupported.dart',
+  'lib/src/level.dart',
+  'lib/src/value_tree.dart',
+  'lib/src/v2/document_encoders.dart',
+  'lib/src/v2/file_text_encoder.dart',
+  'lib/src/v2/logfmt_encoder.dart',
+  'lib/src/v2/mace_file_encoder.dart',
+  'lib/src/v2/machine_schema.dart',
+  'lib/src/v2/record.dart',
+  'lib/src/v2/record_serializer.dart',
+  'lib/src/v2/serialization.dart',
+];
 
 /// Compile-time flags as selected for browser JavaScript and Wasm targets.
 const _webEnvironment = <String, bool>{
@@ -52,12 +96,13 @@ void main() {
 
         expect(
           graph.files,
+          containsAll(_portableCoreModules),
+          reason: 'every portable core module must be covered on web',
+        );
+        expect(
+          graph.files,
           contains('lib/src/isolate_identity_capture_unsupported.dart'),
         );
-        expect(graph.files, contains('lib/src/v2/sink_logger.dart'));
-        expect(graph.files, contains('lib/src/v2/timers.dart'));
-        expect(graph.files, contains('lib/src/v2/grouping.dart'));
-        expect(graph.files, contains('lib/src/v2/scopes.dart'));
         expect(
           graph.files,
           contains('lib/src/v2/fallback_diagnostics_print.dart'),
@@ -95,6 +140,59 @@ void main() {
           reason:
               'conditional implementation is confined to isolate capture and '
               'platform diagnostics leaves',
+        );
+      },
+    );
+
+    test(
+      'serialization web-selected graph avoids web-incompatible libraries',
+      () {
+        final graph = _collectGraph(
+          'lib/serialization.dart',
+          _webEnvironment,
+          packageRoots: _packageRoots(),
+        );
+
+        expect(
+          graph.files,
+          containsAll(_serializationModules),
+          reason: 'every serialization module must be covered on web',
+        );
+        expect(graph.files, contains('lib/src/isolate_identity.dart'));
+        expect(
+          graph.files,
+          contains('lib/src/isolate_identity_capture_unsupported.dart'),
+        );
+        expect(
+          graph.files,
+          isNot(contains('lib/src/isolate_identity_capture_io.dart')),
+        );
+        expect(graph.files, isNot(contains('lib/src/v2/terminal_logger.dart')));
+        expect(graph.files, isNot(contains('lib/src/v2/machine_logger.dart')));
+        expect(graph.files, isNot(contains('lib/src/v2/file_logger.dart')));
+        expect(graph.files, isNot(contains('lib/src/v2/stdio_capture.dart')));
+
+        expect(
+          graph.dartLibraries,
+          isNot(contains('dart:io')),
+          reason: 'serialization must not reach dart:io on web',
+        );
+        expect(
+          graph.dartLibraries,
+          isNot(contains('dart:isolate')),
+          reason: 'serialization must not reach dart:isolate on web',
+        );
+        expect(graph.dartLibraries, isNot(contains('dart:ffi')));
+        expect(graph.dartLibraries, isNot(contains('dart:mirrors')));
+        expect(
+          graph.externalPackages,
+          contains('package:toml/toml.dart'),
+          reason: 'serialization must declare its TOML dependency on web',
+        );
+        expect(
+          graph.conditionalFiles,
+          contains('lib/src/isolate_identity.dart'),
+          reason: 'serialization reaches isolate identity data only',
         );
       },
     );
@@ -193,7 +291,11 @@ final class _ImportGraph {
   final Set<String> conditionalFiles;
 }
 
-_ImportGraph _collectGraph(String entryPath, Map<String, bool> environment) {
+_ImportGraph _collectGraph(
+  String entryPath,
+  Map<String, bool> environment, {
+  Map<String, String>? packageRoots,
+}) {
   final files = <String>{};
   final dartLibraries = <String>{};
   final externalPackages = <String>{};
@@ -223,6 +325,13 @@ _ImportGraph _collectGraph(String entryPath, Map<String, bool> environment) {
         final rest = packagePath.substring(slash + 1);
         if (packageName != 'logsmith') {
           externalPackages.add(uri);
+          final root = packageRoots?[packageName];
+          if (root != null) {
+            final resolved = Directory(root).uri
+                .resolve('lib/$rest')
+                .toFilePath();
+            pending.add(File(resolved).absolute.path);
+          }
           continue;
         }
         pending.add(File('lib/$rest').absolute.path);
@@ -239,6 +348,22 @@ _ImportGraph _collectGraph(String entryPath, Map<String, bool> environment) {
     externalPackages: externalPackages,
     conditionalFiles: conditionalFiles,
   );
+}
+
+/// Resolves package roots from the package configuration generated by
+/// `dart pub get`, so external dependency graphs can be inspected on web.
+Map<String, String> _packageRoots() {
+  final configFile = File('.dart_tool/package_config.json').absolute;
+  final configUri = configFile.uri;
+  final decoded =
+      jsonDecode(configFile.readAsStringSync()) as Map<String, Object?>;
+  final packages = decoded['packages']! as List<Object?>;
+  return {
+    for (final entry in packages.cast<Map<String, Object?>>())
+      entry['name']! as String: configUri
+          .resolveUri(Uri.parse(entry['rootUri']! as String))
+          .toFilePath(),
+  };
 }
 
 String _relativeToPackage(String normalizedPath) {

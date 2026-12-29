@@ -199,6 +199,8 @@ import 'package:logsmith/logsmith_core.dart';
 
 void main() {
   TerminalLogger? terminal;
+  StdioCapture? stdioCapture;
+  EnvironmentCapture? environmentCapture;
   TerminalColorMode? terminalColorMode;
   TerminalThemeMode? terminalThemeMode;
   MachineLogger? machine;
@@ -244,7 +246,8 @@ void main() {
   warning('top level');
   error('top level');
   fatal('top level');
-  print('$terminal$terminalColorMode$terminalThemeMode$machine$file'
+  print('$terminal$stdioCapture$environmentCapture$terminalColorMode'
+      '$terminalThemeMode$machine$file'
       '$rotation$rotationMode$textLayout$newlineMode$theme$themePair'
       '$borderTheme$style$color$colorProfile$accentPalette$levelBadge'
       '$valueStyles$errorStyles$handler$policy$fileSink$rotatingFileSink'
@@ -264,6 +267,8 @@ void main() {
         expect(forbiddenResult.exitCode, isNot(0));
         for (final symbol in [
           'TerminalLogger',
+          'StdioCapture',
+          'EnvironmentCapture',
           'TerminalColorMode',
           'TerminalThemeMode',
           'MachineLogger',

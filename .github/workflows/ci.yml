@@ -38,6 +38,36 @@ jobs:
       - name: Validate package publication
         run: dart pub publish --dry-run
 
+  browser:
+    name: Portable core browser / Dart ${{ matrix.dart }} / ${{ matrix.compiler }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dart: ['3.13.2', stable]
+        compiler: [dart2js, dart2wasm]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ matrix.dart }}
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Ensure Chrome is available
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y google-chrome-stable
+          fi
+          google-chrome --version
+
+      - name: Run portable core browser tests
+        run: dart test browser_test -p chrome -c ${{ matrix.compiler }}
+
   recipe-lanes:
     name: Integration recipe lanes
     runs-on: ubuntu-latest
