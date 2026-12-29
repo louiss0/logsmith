@@ -10,6 +10,8 @@
 /// - [CompositeLogger], [AsyncLogger], [CallbackLogger], and [SilentLogger]
 ///   cover fan-out, bounded asynchronous delivery, custom output, and disabled
 ///   logging.
+/// - [SinkLogger] writes complete serialized frames to caller-supplied primary
+///   and error text sinks with severity-aware routing.
 /// - [PrintCapture] converts Dart `print` output inside a scoped dynamic
 ///   region into ordinary records without global monkey-patching or browser
 ///   console interception claims.
@@ -42,4 +44,5 @@ export 'src/v2/logger.dart';
 export 'src/v2/print_capture.dart';
 export 'src/v2/record.dart';
 export 'src/v2/record_serializer.dart';
+export 'src/v2/sink_logger.dart';
 export 'src/v2/time_source.dart';

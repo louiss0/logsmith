@@ -23,6 +23,7 @@ dart run example/terminal_logger.dart
 | `custom_logger.dart` | custom `Logger` | Controlled inheritance: a filtering logger that wraps another logger and only forwards warning-or-more-severe events. |
 | `portable_core.dart` | `CallbackLogger`, `CompositeLogger`, `AsyncLogger`, `SilentLogger` | The portable `logsmith_core.dart` import: composition and record capture without native destinations, plus portable serialization from `serialization.dart`. |
 | `environment_capture.dart` | `PrintCapture` | Scoped environment bridging: converting Dart `print` output into structured records, redirect versus tee, and printing outside the capture region. |
+| `sink_logger.dart` | `SinkLogger` | Explicit primary/error `StringSink` routing in the portable core, compact JSON framing, custom serializer injection, an all-primary null threshold, and derived persistent attrs. |
 | `manual_time_source.dart` | `SystemTimeSource`, `ManualTimeSource` | Injectable monotonic time and cancellable single-shot scheduling: real platform timers in production and deterministic time advancement for timer and repeat-coalescing tests. |
 
 Run any one of them directly, for example:
@@ -55,7 +56,7 @@ The examples create the output directory before constructing a `FileLogger`; `Fi
 - Passing an `error` and `stackTrace` preserves diagnostic data in the structured record.
 - `TerminalLogger` is for people. Its examples rely on the default passive theme mode, so they do not perform active terminal-background probes in non-interactive demonstration runs.
 - `MachineLogger` is for machine consumers. Its format is explicit; terminal detection never turns terminal output into JSON or vice versa.
-- By default, terminal and machine loggers route warnings and more severe events to stderr. Pass `stderrThreshold: null` where stdout-only behavior is required.
+- By default, terminal and machine loggers route warnings and more severe events to stderr. Pass `stderrThreshold: null` where stdout-only behavior is required. `SinkLogger` mirrors that default routing to a caller-supplied error sink; pass `errorThreshold: null` for all-primary output.
 - `FileLogger`, `CompositeLogger`, and `AsyncLogger` expose lifecycle behavior. Use `flush()`/`close()` at correctness-sensitive shutdown boundaries; closing an async logger also closes its inner logger when supported.
 - `SilentLogger` still validates and accepts events, but writes nothing. This makes it useful when logging is optional rather than when output merely needs filtering.
 

@@ -79,8 +79,16 @@ void main() {
       final file = File('docs/use-cases/file.md');
       final composition = File('docs/use-cases/composition-custom.md');
       final platform = File('docs/use-cases/platform.md');
+      final sink = File('docs/use-cases/sink.md');
 
-      for (final guide in [terminal, machine, file, composition, platform]) {
+      for (final guide in [
+        terminal,
+        machine,
+        file,
+        composition,
+        platform,
+        sink,
+      ]) {
         expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
       }
 
@@ -157,6 +165,23 @@ void main() {
       ]) {
         expect(platformText, contains(phrase));
       }
+
+      final sinkText = sink.readAsStringSync();
+      for (final phrase in [
+        'SinkLogger',
+        'SinkErrorHandler',
+        'errorThreshold',
+        'errorSink',
+        'RecordSerializer',
+        'JsonRecordSerializer',
+        'newline-terminated JSON',
+        'fallback diagnostic',
+        'withAttrs',
+        'Severity-aware sink routing',
+        'browser console',
+      ]) {
+        expect(sinkText, contains(phrase));
+      }
     });
 
     test('README links the migration guide and use-case guides', () {
@@ -166,6 +191,7 @@ void main() {
         'docs/use-cases/terminal.md',
         'docs/use-cases/machine.md',
         'docs/use-cases/file.md',
+        'docs/use-cases/sink.md',
         'docs/use-cases/composition-custom.md',
         'docs/use-cases/platform.md',
       ]) {
@@ -258,6 +284,11 @@ void main() {
           '/// Creates a composite over a non-empty list of child [loggers].',
           '/// Flushes every child exposing equivalent lifecycle behavior.',
         ],
+        'lib/src/v2/sink_logger.dart': [
+          '/// Called when sink output fails.',
+          '/// Creates a sink logger writing to [primarySink] and optionally [errorSink].',
+          '/// Returns a sink logger carrying additional persistent attrs.',
+        ],
         'lib/src/v2/machine_schema.dart': ['stable-additive'],
         'lib/logsmith.dart': ['semantic versioning'],
       };
@@ -312,6 +343,7 @@ void main() {
           'example/custom_logger.dart',
           'example/portable_core.dart',
           'example/environment_capture.dart',
+          'example/sink_logger.dart',
           'example/manual_time_source.dart',
         ];
         for (final path in examples) {

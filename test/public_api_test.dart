@@ -33,6 +33,12 @@ void main() {
         async.debug('queued');
         await async.close();
 
+        final buffer = StringBuffer();
+        void sinkHandler(Object error, StackTrace stackTrace) {}
+        final sink = SinkLogger(buffer, name: 'sink', onError: sinkHandler);
+        sink.info('sink event', attrs: {'ok': true});
+        expect(buffer.toString(), contains('"message":"sink event"'));
+
         final constructorTearOffs = <Object>[
           TerminalLogger.singleLine,
           TerminalLogger.multiline,
@@ -45,8 +51,9 @@ void main() {
           FileLogger.yaml,
           FileLogger.toml,
           FileLogger.mace,
+          SinkLogger.new,
         ];
-        expect(constructorTearOffs, hasLength(11));
+        expect(constructorTearOffs, hasLength(12));
 
         expect(Level.success.value, 0);
         expect(const Level.custom(2, 'NOTICE').name, 'NOTICE');
