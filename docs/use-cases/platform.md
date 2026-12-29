@@ -6,7 +6,7 @@ logsmith separates its platform-independent logging core from native-oriented de
 
 | Import | Scope | Contents |
 | --- | --- | --- |
-| `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, `SinkLogger`, `TimerLogger` with `TimerHandle` and timer operations, `TimeSource` with `SystemTimeSource`/`ManualTimeSource`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
+| `package:logsmith/logsmith_core.dart` | Portable core | `Logger`, `Record`, `Level`, `IsolateIdentity` data, `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, `SilentLogger`, `RuntimeController`, `ControlledLogger`, `RepeatCoalescingPolicy`, `RuntimeControlCounters`, `GroupedLogger`, `LoggerGrouping`, `groupAttrs`, `ScopeLogger`, `VisualScopeOperations`, `SinkLogger`, `TimerLogger` with `TimerHandle`, `MeasurementContext`, and timer operations, `TimeSource` with `SystemTimeSource`/`ManualTimeSource`, error-handler typedefs, `PrintCapture` with `CaptureErrorHandler`, and the abstract `RecordSerializer` seam. |
 | `package:logsmith/logsmith.dart` | Native superset | The portable core plus `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, `EnvironmentCapture`, terminal themes, and terminal capability types. |
 | `package:logsmith/serialization.dart` | Portable serialization | Concrete serializers (JSON, logfmt, plain text, YAML, TOML, Mace), `FileTextLayout`, `LogfmtNewlineMode`, and `machineRecordToValueTree`. |
 
@@ -77,3 +77,10 @@ This is a narrow claim. It is not a browser support claim for `package:logsmith/
 ## Verification boundary
 
 The repository verifies that the web-selected import graph for `package:logsmith/logsmith_core.dart` avoids web-incompatible platform libraries (`dart:io`, `dart:isolate`, `dart:ffi`, `dart:mirrors`) and external packages, and that the web-selected import graph for `package:logsmith/serialization.dart` also avoids those platform libraries, including its TOML dependency's web-selected loader. The automated dependency-boundary test covers every current portable core module and serialization module, and checks that conditional implementation stays confined to the isolate-capture and fallback-diagnostics leaves and that both branches of each leaf expose the same API.
+
+## Related guides
+
+- [Testing with record capture and deterministic time](testing.md) covers portable test patterns with `logsmith_core.dart`.
+- [Environment capture](environment-capture.md) covers the portable print bridge and native stdio capture.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) covers portable imports for applications that do not need native destinations.
+- `example/portable_core.dart` and `example/migration/portable_imports.dart` are runnable, compile-checked examples.

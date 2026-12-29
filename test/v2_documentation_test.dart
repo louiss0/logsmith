@@ -84,6 +84,7 @@ void main() {
       final timers = File('docs/use-cases/timers.md');
       final grouping = File('docs/use-cases/grouping.md');
       final scopes = File('docs/use-cases/scopes.md');
+      final testing = File('docs/use-cases/testing.md');
 
       for (final guide in [
         terminal,
@@ -96,6 +97,7 @@ void main() {
         timers,
         grouping,
         scopes,
+        testing,
       ]) {
         expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
       }
@@ -314,12 +316,31 @@ void main() {
       ]) {
         expect(scopesText, contains(phrase));
       }
+
+      final testingText = testing.readAsStringSync();
+      for (final phrase in [
+        'CallbackLogger',
+        'immutable `Record`',
+        'SilentLogger',
+        'ManualTimeSource',
+        'SystemTimeSource',
+        'deterministic',
+        'controlled inheritance',
+        'no public mock type',
+        'no `testing.dart` utility',
+        'example/testing_records.dart',
+        'example/manual_time_source.dart',
+        'logsmith_core.dart',
+      ]) {
+        expect(testingText, contains(phrase));
+      }
     });
 
     test('README links the migration guide and use-case guides', () {
       final readme = File('README.md').readAsStringSync();
       for (final link in [
         'docs/migration-v1-to-v2.md',
+        'docs/migration-v2-to-v3.md',
         'docs/use-cases/terminal.md',
         'docs/use-cases/machine.md',
         'docs/use-cases/file.md',
@@ -329,7 +350,9 @@ void main() {
         'docs/use-cases/scopes.md',
         'docs/use-cases/composition-custom.md',
         'docs/use-cases/runtime-control.md',
+        'docs/use-cases/environment-capture.md',
         'docs/use-cases/platform.md',
+        'docs/use-cases/testing.md',
       ]) {
         expect(readme, contains(link));
       }
@@ -352,6 +375,118 @@ void main() {
         ]) {
           expect(changelog, contains(phrase));
         }
+      },
+    );
+
+    test(
+      'changelog documents v3.0.0 behavior, support claims, and versions',
+      () {
+        final changelog = File('CHANGELOG.md').readAsStringSync();
+        expect(changelog, contains('## 3.0.0'));
+        for (final phrase in [
+          'docs/migration-v2-to-v3.md',
+          'deep recursive merge',
+          'RuntimeController',
+          'ControlledLogger',
+          'RepeatCoalescingPolicy',
+          'GroupedLogger',
+          'ScopeLogger',
+          'TimerLogger',
+          'TimeSource',
+          'SinkLogger',
+          'PrintCapture',
+          'StdioCapture',
+          'EnvironmentCapture',
+          'logsmith_core.dart',
+          'serialization.dart',
+          'web-compatible',
+          'source-compatible',
+          'v1 pipeline',
+          '1.7.0',
+          '5.11.1',
+          '9.2.2',
+          '3.5.0',
+          '9.30.2',
+          '10.10.0',
+        ]) {
+          expect(
+            changelog,
+            contains(phrase),
+            reason: 'changelog must note $phrase',
+          );
+        }
+      },
+    );
+
+    test(
+      'v2-to-v3 migration guide and examples cover required topics',
+      () async {
+        final guide = File('docs/migration-v2-to-v3.md');
+        expect(
+          guide.existsSync(),
+          isTrue,
+          reason: 'the v2-to-v3 migration guide must exist',
+        );
+        final contents = guide.readAsStringSync();
+        for (final phrase in [
+          '3.0.0',
+          'deep recursive merge',
+          'nested',
+          'RuntimeController',
+          'ControlledLogger',
+          'RepeatCoalescingPolicy',
+          'repeat coalescing',
+          'logsmith_core.dart',
+          'serialization.dart',
+          'PrintCapture',
+          'StdioCapture',
+          'EnvironmentCapture',
+          'TimerLogger',
+          'ScopeLogger',
+          'startTimer',
+          'startScope',
+          'source-compatible',
+          'v1 pipeline',
+          'example/migration/',
+        ]) {
+          expect(
+            contents,
+            contains(phrase),
+            reason: 'guide must cover $phrase',
+          );
+        }
+        // The nested-map collision case must show both v2 and v3 outcomes.
+        expect(contents, contains('v2 attrs'));
+        expect(contents, contains('v3 attrs'));
+        expect(contents, contains('host'));
+        expect(contents, contains('port'));
+
+        final examples = [
+          'example/migration/deep_attr_merging.dart',
+          'example/migration/runtime_control_filtering.dart',
+          'example/migration/repeat_coalescing.dart',
+          'example/migration/portable_imports.dart',
+          'example/migration/environment_capture_replacement.dart',
+          'example/migration/timer_scope_composition.dart',
+        ];
+        for (final path in examples) {
+          expect(File(path).existsSync(), isTrue, reason: '$path must exist');
+          final fileName = path.substring('example/migration/'.length);
+          expect(
+            contents,
+            contains(fileName),
+            reason: 'migration guide must link $fileName',
+          );
+        }
+
+        final result = await Process.run('dart', ['analyze', ...examples]);
+        expect(
+          result.exitCode,
+          0,
+          reason:
+              'v2-to-v3 migration examples failed analysis:\n'
+              '${result.stdout}\n${result.stderr}',
+        );
       },
     );
 
@@ -522,6 +657,8 @@ void main() {
           'example/async_logger.dart',
           'example/callback_logger.dart',
           'example/custom_logger.dart',
+          'example/custom_levels.dart',
+          'example/testing_records.dart',
           'example/portable_core.dart',
           'example/environment_capture.dart',
           'example/sink_logger.dart',
@@ -561,5 +698,26 @@ void main() {
         );
       },
     );
+
+    test('new and changed v3 examples run to completion', () async {
+      final runnable = [
+        'example/custom_logger.dart',
+        'example/custom_levels.dart',
+        'example/testing_records.dart',
+        'example/migration/runtime_control_filtering.dart',
+        'example/migration/repeat_coalescing.dart',
+        'example/migration/portable_imports.dart',
+        'example/migration/environment_capture_replacement.dart',
+        'example/migration/timer_scope_composition.dart',
+      ];
+      for (final path in runnable) {
+        final result = await Process.run(Platform.resolvedExecutable, [path]);
+        expect(
+          result.exitCode,
+          0,
+          reason: '$path failed to run:\n${result.stdout}\n${result.stderr}',
+        );
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

@@ -162,3 +162,11 @@ Fractions use at most three decimal places with trailing zeros removed. Extra pr
 - Wrappers that must preserve timer behavior, such as grouping and scope loggers, delegate timer capability when their inner logger has it. Lifecycle records, including scoped operation records and their nested children, then flow through the wrapper's ordinary record path. A wrapper whose inner pipeline has no timer capability still throws `StateError` for timer operations.
 
 There is no hidden global timer registry or zone-based timer propagation. Timer ownership is explicit through the composed adapter.
+
+## Related guides
+
+- [Visual scopes](scopes.md) and [Structural attr grouping](grouping.md) compose with timer capability.
+- [Runtime control](runtime-control.md) filters, pauses, or coalesces timer lifecycle records without changing timer state.
+- [Testing with record capture and deterministic time](testing.md) covers `ManualTimeSource` and deterministic timer assertions.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) shows timer and scope composition examples.
+- `example/timers.dart` and `example/migration/timer_scope_composition.dart` are runnable, compile-checked examples.

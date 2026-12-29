@@ -28,7 +28,7 @@
 /// pipeline internals. The abstract `RecordSerializer` seam is exported by the
 /// portable core; concrete serializers remain in the advanced import.
 ///
-/// The public v2 API follows semantic versioning. The machine structured
+/// The public API follows semantic versioning. The machine structured
 /// schema is stable-additive rather than frozen against additive fields.
 library;
 

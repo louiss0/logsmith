@@ -156,7 +156,10 @@ controller.repeatPolicy = const RepeatCoalescingPolicy(
 
 ## Related guides
 
-- [Composition and custom loggers](composition-custom.md) covers `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, and `SilentLogger`.
+- [Composition and custom loggers](composition-custom.md) covers `CompositeLogger`, `AsyncLogger`, `CallbackLogger`, and `SilentLogger`, and explains why generic filtering belongs to runtime control rather than a handwritten logger.
+- [Testing with record capture and deterministic time](testing.md) covers `ManualTimeSource` and record capture for deterministic runtime-control tests.
 - [Platform support and portable imports](platform.md) explains the `logsmith_core.dart` import.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) covers replacing handwritten filtering and ad-hoc repeat handling with runtime control.
 - `example/runtime_controller.dart` is a runnable, compile-checked tour of filtering, pause/replay, repeat coalescing, counters, hooks, and compositional placement.
 - `example/manual_time_source.dart` shows deterministic monotonic time and cancellable scheduling for timer and repeat-coalescing tests.
+- `example/migration/runtime_control_filtering.dart` and `example/migration/repeat_coalescing.dart` are compile-checked migration examples.

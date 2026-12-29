@@ -178,3 +178,11 @@ A scope whose pipeline has no timer capability throws the documented `StateError
 - Structural attr grouping is nested-map construction with no operational lifetime or visual grouping semantics. Visual scopes use the same structural representation under the reserved `logsmith.scope` namespace.
 - Timers measure named lifetimes and scoped operations under `logsmith.timer`. Scoped operation timers do not create visual scope membership; they carry membership only when started through a scope logger.
 - Visual scopes own `logsmith.scope` identity, lifecycle records, outcomes, and terminal breadcrumb presentation.
+
+## Related guides
+
+- [Timers](timers.md) covers named timers and scoped operation timers.
+- [Structural attr grouping](grouping.md) is nested-map construction with no operational lifetime.
+- [Testing with record capture and deterministic time](testing.md) covers `ManualTimeSource` and deterministic scope durations.
+- [Migrating from v2 to v3](../migration-v2-to-v3.md) shows scope composition examples.
+- `example/visual_scopes.dart` and `example/migration/timer_scope_composition.dart` are runnable, compile-checked examples.
