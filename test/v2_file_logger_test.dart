@@ -318,6 +318,26 @@ void main() {
       },
     );
 
+    test('flattens deeply merged nested attrs in logfmt frames', () async {
+      final file = File(path('merged.logfmt'));
+      final logger = FileLogger.logfmt(file.path).withAttrs({
+        'db': {'host': 'db.internal', 'port': 5432},
+      });
+
+      logger.info(
+        'query',
+        attrs: {
+          'db': {'port': 6000},
+        },
+      );
+      await logger.close();
+
+      final frame = file.readAsStringSync();
+      expect(frame, contains('attrs.db.host=db.internal'));
+      expect(frame, contains('attrs.db.port=6000'));
+      expect(frame, isNot(contains('attrs.db.port=5432')));
+    });
+
     test(
       'escaped newline mode keeps each event on one physical line',
       () async {

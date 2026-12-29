@@ -56,6 +56,37 @@ void main() {
       },
     );
 
+    test(
+      'deeply merges colliding nested maps across derived and call-site attrs',
+      () {
+        final records = <Record>[];
+        final log = CallbackLogger(records.add)
+            .withAttrs({
+              'db': {'host': 'db.internal', 'port': 5432},
+            })
+            .withAttrs({
+              'db': {
+                'pool': {'max': 8},
+              },
+            });
+
+        log.info(
+          'query',
+          attrs: {
+            'db': {'port': 6000},
+          },
+        );
+
+        expect(records.single.attrs, {
+          'db': {
+            'host': 'db.internal',
+            'port': 6000,
+            'pool': {'max': 8},
+          },
+        });
+      },
+    );
+
     test('compiles against the portable public surface', () async {
       final dir = Directory('.portable_core_probe_$pid')..createSync();
       try {

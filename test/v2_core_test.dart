@@ -230,6 +230,165 @@ void main() {
       },
     );
 
+    test('deeply merges colliding nested maps across persistent and call-site attrs', () {
+      final logger = MemoryLogger().withAttrs({
+        'db': {
+          'host': 'db.internal',
+          'port': 5432,
+          'pool': {'min': 1, 'max': 8},
+        },
+      });
+
+      logger.info(
+        'query',
+        attrs: {
+          'db': {
+            'port': 6000,
+            'pool': {'max': 16},
+          },
+        },
+      );
+
+      expect(logger.records.single.attrs, {
+        'db': {
+          'host': 'db.internal',
+          'port': 6000,
+          'pool': {'min': 1, 'max': 16},
+        },
+      });
+    });
+
+    test(
+      'deeply merges nested maps across zone, persistent, and call-site layers',
+      () {
+        final zoneNested = <String, Object?>{
+          'trace': {'id': 't-1'},
+          'user': 'zone',
+        };
+        final base = MemoryLogger(zoneAttrs: {'context': #context});
+        final logger = base
+            .withAttrs({
+              'context': {
+                'request': {'id': 'r-1', 'ip': '10.0.0.1'},
+                'user': 'early',
+              },
+            })
+            .withAttrs({
+              'context': {
+                'request': {'id': 'r-2'},
+                'user': 'later',
+              },
+            });
+
+        runZoned(
+          () => logger.info(
+            'zoned',
+            attrs: {
+              'context': {
+                'request': {'route': '/orders'},
+              },
+            },
+          ),
+          zoneValues: {#context: zoneNested},
+        );
+        zoneNested['trace'] = {'id': 'mutated'};
+
+        expect(logger.records.single.attrs, {
+          'context': {
+            'trace': {'id': 't-1'},
+            'user': 'later',
+            'request': {'id': 'r-2', 'ip': '10.0.0.1', 'route': '/orders'},
+          },
+        });
+      },
+    );
+
+    test('replaces scalars, explicit nulls, and mixed map collisions with later values', () {
+      final logger = MemoryLogger().withAttrs({
+        'scalar': 'early',
+        'nulled': 'early',
+        'null_over_map': {'a': 1},
+        'map_over_null': null,
+        'map_over_scalar': 'early',
+        'scalar_over_map': {'a': 1},
+        'list_over_map': {'a': 1},
+        'map_over_list': [1, 2],
+        'kept': {'a': 1},
+      });
+
+      logger.info(
+        'collide',
+        attrs: {
+          'scalar': 'later',
+          'nulled': null,
+          'null_over_map': null,
+          'map_over_null': {'b': 2},
+          'map_over_scalar': {'b': 2},
+          'scalar_over_map': 'later',
+          'list_over_map': [1],
+          'map_over_list': {'b': 2},
+        },
+      );
+
+      final attrs = logger.records.single.attrs;
+      expect(attrs, {
+        'scalar': 'later',
+        'nulled': null,
+        'null_over_map': null,
+        'map_over_null': {'b': 2},
+        'map_over_scalar': {'b': 2},
+        'scalar_over_map': 'later',
+        'list_over_map': [1],
+        'map_over_list': {'b': 2},
+        'kept': {'a': 1},
+      });
+      expect(attrs.containsKey('nulled'), isTrue);
+      expect(attrs.containsKey('absent'), isFalse);
+    });
+
+    test('deep merge snapshots nested maps without mutating or sharing mutable inputs', () {
+      final earlyNested = <String, Object?>{
+        'pool': {'min': 1},
+      };
+      final base = MemoryLogger().withAttrs({'db': earlyNested});
+      final lateNested = <String, Object?>{
+        'pool': {'max': 8},
+      };
+      final derived = base.withAttrs({'db': lateNested});
+
+      (earlyNested['pool']! as Map<String, Object?>)['min'] = 99;
+      lateNested['pool'] = {'max': 999};
+
+      final callNested = <String, Object?>{'host': 'db.internal'};
+      derived.info('merged', attrs: {'db': callNested});
+      callNested['host'] = 'mutated';
+
+      base.info('base');
+      derived.info('second');
+
+      expect(base.records[1].attrs, {
+        'db': {
+          'pool': {'min': 1},
+        },
+      });
+      final attrs = derived.records[0].attrs;
+      expect(attrs, {
+        'db': {
+          'pool': {'min': 1, 'max': 8},
+          'host': 'db.internal',
+        },
+      });
+      final db = attrs['db']! as Map<String, Object?>;
+      final pool = db['pool']! as Map<String, Object?>;
+      expect(() => db['x'] = 1, throwsUnsupportedError);
+      expect(() => pool['x'] = 1, throwsUnsupportedError);
+      expect(derived.records[2].attrs, {
+        'db': {
+          'pool': {'min': 1, 'max': 8},
+        },
+      });
+    });
+
     test('captures current stack for an error without a stack trace', () {
       final logger = MemoryLogger();
       final explicit = StackTrace.current;
