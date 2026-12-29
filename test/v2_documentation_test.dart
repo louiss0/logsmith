@@ -390,7 +390,7 @@ void main() {
           '/// Handle for one started timer instance.',
           '/// Measurement context for starting nested scoped operation timers.',
           '/// Starts a nested child operation timer and emits its `start` record.',
-          '/// Named timer operations for timer-capable logger pipelines.',
+          '/// Timer operations for timer-capable logger pipelines.',
           '/// Starts a root scoped operation timer with [label] and emits its `start`',
         ],
         'lib/src/duration_format.dart': [

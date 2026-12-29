@@ -626,12 +626,16 @@ final class MeasurementContext {
   }
 }
 
-/// Named timer operations for timer-capable logger pipelines.
+/// Timer operations for timer-capable logger pipelines.
 ///
 /// These extension methods are available on every [Logger], but they require
 /// a timer-capable pipeline, normally a [TimerLogger] or a wrapper that
 /// delegates timer capability to one. Calling them on a pipeline with no timer
 /// capability throws a [StateError].
+///
+/// Named timers support handles and label convenience; scoped operations
+/// support manual handles plus lexical [time] and [timeAsync] forms whose
+/// callbacks receive a [MeasurementContext] for starting nested operations.
 ///
 /// Label convenience methods (`endTimer` and `cancelTimer`) target the most
 /// recent active timer with the matching label. Duplicate labels are allowed
