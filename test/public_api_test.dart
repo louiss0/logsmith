@@ -258,6 +258,45 @@ void main() {
           portableOutput,
           contains("Undefined class 'EnvironmentCapture'"),
         );
+
+        final capabilityProbe = File(
+          '${dir.path}${Platform.pathSeparator}capability_members.dart',
+        );
+        capabilityProbe.writeAsStringSync(r'''
+import 'package:logsmith/logsmith_core.dart';
+
+void main() {
+  final timed = TimerLogger(SilentLogger());
+  final grouped = SilentLogger().withGroup('db');
+  print('${timed.timerBinding}${grouped.groupedInner}'
+      '${grouped.groupedPath}');
+}
+''');
+        final capabilityResult = await Process.run('dart', [
+          'analyze',
+          capabilityProbe.path,
+        ]);
+        final capabilityOutput =
+            '${capabilityResult.stdout}\n${capabilityResult.stderr}';
+        expect(capabilityResult.exitCode, isNot(0));
+        expect(
+          capabilityOutput,
+          contains(
+            "The getter 'timerBinding' isn't defined for the type 'TimerLogger'",
+          ),
+        );
+        expect(
+          capabilityOutput,
+          contains(
+            "The getter 'groupedInner' isn't defined for the type 'GroupedLogger'",
+          ),
+        );
+        expect(
+          capabilityOutput,
+          contains(
+            "The getter 'groupedPath' isn't defined for the type 'GroupedLogger'",
+          ),
+        );
       } finally {
         if (dir.existsSync()) dir.deleteSync(recursive: true);
       }

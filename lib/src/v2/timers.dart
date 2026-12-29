@@ -2,12 +2,10 @@ import 'dart:async';
 
 import '../attr.dart';
 import '../level.dart';
-import 'fallback_diagnostics.dart';
+import 'lifecycle_outcome.dart';
 import 'logger.dart';
+import 'reserved_attrs.dart';
 import 'time_source.dart';
-
-const _logsmithKey = 'logsmith';
-const _timerKey = 'timer';
 
 /// Shared timer-family state owned by one [TimerLogger] root.
 ///
@@ -53,30 +51,29 @@ final class TimerFamily {
 
 /// Internal capability seam implemented by timer-enabled loggers.
 ///
-/// This interface is deliberately not exported from the public libraries. A
-/// logger that wraps a timer-capable pipeline and must preserve timer behavior
-/// implements this interface and returns a [TimerBinding] whose emitter is the
+/// Timer-capable exported loggers register a [TimerBinding] for themselves in
+/// this internal registry instead of exposing public members whose types are
+/// not part of the public API. A logger that wraps a timer-capable pipeline and
+/// must preserve timer behavior looks up its inner logger's binding with
+/// [timerBindingOf] and registers a new [TimerBinding] whose emitter is the
 /// wrapper itself, so lifecycle records flow through the wrapper's attrs and
-/// delivery rules. Loggers without timer capability return `null`, and the
+/// delivery rules. Loggers without timer capability have no binding, and the
 /// public [TimerOperations] extension throws a documented [StateError].
-abstract interface class TimerCapability {
-  /// Returns the timer binding for this logger, or `null` when this logger has
-  /// no timer capability.
-  TimerBinding? get timerBinding;
+final Expando<TimerBinding> _timerBindings = Expando<TimerBinding>(
+  'logsmith.timerBinding',
+);
+
+/// Registers the timer capability [binding] for [logger].
+///
+/// This is internal wiring shared by timer-enabled logger classes and
+/// delegating wrappers; it is not exported from the public libraries.
+void registerTimerCapability(Logger logger, TimerBinding binding) {
+  _timerBindings[logger] = binding;
 }
 
 /// Returns the timer binding for [logger], or `null` when [logger] is not
 /// timer-capable.
-///
-/// Wrappers that delegate timer capability use this helper to inspect their
-/// inner logger and then bind a new [TimerBinding] with themselves as the
-/// emitter.
-TimerBinding? timerBindingOf(Logger logger) {
-  final capability = logger is TimerCapability
-      ? logger as TimerCapability
-      : null;
-  return capability?.timerBinding;
-}
+TimerBinding? timerBindingOf(Logger logger) => _timerBindings[logger];
 
 /// Timer operations bound to one emitting logger and shared family state.
 ///
@@ -104,7 +101,7 @@ final class TimerBinding {
     String label, {
     Map<String, Object?> attrs = const {},
   }) {
-    final startAttrs = _snapshotCallerAttrs(attrs);
+    final startAttrs = snapshotLifecycleAttrs(attrs);
     final timer = NamedTimer(
       family: family,
       binding: this,
@@ -254,7 +251,7 @@ final class TimerBinding {
     required _OperationTimer? parent,
     required bool containEmission,
   }) {
-    final startAttrs = _snapshotCallerAttrs(attrs);
+    final startAttrs = snapshotLifecycleAttrs(attrs);
     final path = List<String>.unmodifiable(<String>[...?parent?.path, label]);
     final operation = _OperationTimer(
       binding: this,
@@ -284,8 +281,12 @@ final class TimerBinding {
 
   void _emitStart(NamedTimer timer) {
     final attrs = mergeAttrs(timer.startAttrs, {
-      _logsmithKey: {
-        _timerKey: {'id': timer.id, 'label': timer.label, 'phase': 'start'},
+      logsmithAttrKey: {
+        logsmithTimerAttrKey: {
+          'id': timer.id,
+          'label': timer.label,
+          'phase': 'start',
+        },
       },
     });
     emitter.log(Level.info, 'timer started: ${timer.label}', attrs: attrs);
@@ -296,15 +297,15 @@ final class TimerBinding {
     required String label,
     required Map<String, Object?> startAttrs,
     required Map<String, Object?> terminalAttrs,
-    required _TimerOutcome outcome,
+    required LifecycleOutcome outcome,
     required Duration duration,
     required Object? error,
     required StackTrace? stackTrace,
   }) {
     final callerAttrs = mergeAttrs(startAttrs, terminalAttrs);
     final attrs = mergeAttrs(callerAttrs, {
-      _logsmithKey: {
-        _timerKey: {
+      logsmithAttrKey: {
+        logsmithTimerAttrKey: {
           'id': id,
           'label': label,
           'phase': 'end',
@@ -315,7 +316,7 @@ final class TimerBinding {
     });
     emitter.log(
       outcome.level,
-      '${outcome.messagePrefix}: $label',
+      '${outcome.messagePrefixFor('timer')}: $label',
       attrs: attrs,
       error: error,
       stackTrace: stackTrace,
@@ -324,7 +325,9 @@ final class TimerBinding {
 
   void _emitOperationStart(_OperationTimer operation) {
     final attrs = mergeAttrs(operation.startAttrs, {
-      _logsmithKey: {_timerKey: operation._payload(phase: 'start')},
+      logsmithAttrKey: {
+        logsmithTimerAttrKey: operation._payload(phase: 'start'),
+      },
     });
     emitter.log(
       Level.info,
@@ -336,15 +339,15 @@ final class TimerBinding {
   void _emitOperationEnd({
     required _OperationTimer operation,
     required Map<String, Object?> terminalAttrs,
-    required _OperationOutcome outcome,
+    required LifecycleOutcome outcome,
     required Duration duration,
     Object? error,
     StackTrace? stackTrace,
   }) {
     final callerAttrs = mergeAttrs(operation.startAttrs, terminalAttrs);
     final attrs = mergeAttrs(callerAttrs, {
-      _logsmithKey: {
-        _timerKey: operation._payload(
+      logsmithAttrKey: {
+        logsmithTimerAttrKey: operation._payload(
           phase: 'end',
           outcome: outcome,
           duration: duration,
@@ -353,7 +356,7 @@ final class TimerBinding {
     });
     emitter.log(
       outcome.level,
-      '${outcome.messagePrefix}: ${operation.label}',
+      '${outcome.messagePrefixFor('operation')}: ${operation.label}',
       attrs: attrs,
       error: error,
       stackTrace: stackTrace,
@@ -408,7 +411,7 @@ final class TimerBinding {
 ///   handle.end(attrs: {'rows': 3});
 /// }
 /// ```
-final class TimerLogger extends Logger implements TimerCapability {
+final class TimerLogger extends Logger {
   /// Creates a timer adapter around [inner].
   ///
   /// [timeSource] defaults to [SystemTimeSource]; tests inject
@@ -421,14 +424,12 @@ final class TimerLogger extends Logger implements TimerCapability {
         name: name ?? inner.name,
       );
 
-  TimerLogger._(this._inner, this._family, {super.name});
+  TimerLogger._(this._inner, this._family, {super.name}) {
+    registerTimerCapability(this, TimerBinding(_family, this));
+  }
 
   final Logger _inner;
   final TimerFamily _family;
-
-  /// Internal timer capability bound to this logger instance.
-  @override
-  TimerBinding get timerBinding => TimerBinding(_family, this);
 
   /// Forwards ordinary records to the inner logger unchanged.
   ///
@@ -738,36 +739,6 @@ TimerBinding _requireTimerBinding(Logger logger) {
   return binding;
 }
 
-Map<String, Object?> _snapshotCallerAttrs(Map<String, Object?> attrs) {
-  final normalized = normalizeAttrs(attrs);
-  normalized.remove(_logsmithKey);
-  return Map<String, Object?>.unmodifiable(normalized);
-}
-
-enum _TimerOutcome {
-  success('success', Level.success, 'timer completed'),
-  failure('failure', Level.error, 'timer failed'),
-  cancelled('cancelled', Level.warning, 'timer cancelled');
-
-  const _TimerOutcome(this.wireName, this.level, this.messagePrefix);
-
-  final String wireName;
-  final Level level;
-  final String messagePrefix;
-}
-
-enum _OperationOutcome {
-  success('success', Level.success, 'operation completed'),
-  failure('failure', Level.error, 'operation failed'),
-  cancelled('cancelled', Level.warning, 'operation cancelled');
-
-  const _OperationOutcome(this.wireName, this.level, this.messagePrefix);
-
-  final String wireName;
-  final Level level;
-  final String messagePrefix;
-}
-
 final class NamedTimer {
   NamedTimer({
     required this.family,
@@ -798,11 +769,11 @@ final class NamedTimer {
     StackTrace? stackTrace,
   }) {
     if (_terminal) return;
-    final terminalAttrs = _snapshotCallerAttrs(attrs);
+    final terminalAttrs = snapshotLifecycleAttrs(attrs);
     final duration = family.timeSource.monotonicNow() - startedAt;
     final outcome = error == null
-        ? _TimerOutcome.success
-        : _TimerOutcome.failure;
+        ? LifecycleOutcome.success
+        : LifecycleOutcome.failure;
     _finish(
       terminalAttrs: terminalAttrs,
       outcome: outcome,
@@ -814,11 +785,11 @@ final class NamedTimer {
 
   void cancel({Map<String, Object?> attrs = const {}}) {
     if (_terminal) return;
-    final terminalAttrs = _snapshotCallerAttrs(attrs);
+    final terminalAttrs = snapshotLifecycleAttrs(attrs);
     final duration = family.timeSource.monotonicNow() - startedAt;
     _finish(
       terminalAttrs: terminalAttrs,
-      outcome: _TimerOutcome.cancelled,
+      outcome: LifecycleOutcome.cancelled,
       duration: duration,
     );
   }
@@ -830,7 +801,7 @@ final class NamedTimer {
 
   void _finish({
     required Map<String, Object?> terminalAttrs,
-    required _TimerOutcome outcome,
+    required LifecycleOutcome outcome,
     required Duration duration,
     Object? error,
     StackTrace? stackTrace,
@@ -884,7 +855,7 @@ final class _OperationTimer {
 
   Map<String, Object?> _payload({
     required String phase,
-    _OperationOutcome? outcome,
+    LifecycleOutcome? outcome,
     Duration? duration,
   }) => <String, Object?>{
     'id': id,
@@ -902,13 +873,10 @@ final class _OperationTimer {
   }
 
   void _emitStartContained() {
-    try {
-      binding._emitOperationStart(this);
-    } catch (failure) {
-      writeFallbackDiagnostic(
-        'logsmith: operation timer start failed: $failure',
-      );
-    }
+    emitLifecycleContained(
+      'operation timer start failed',
+      () => binding._emitOperationStart(this),
+    );
   }
 
   void end({
@@ -917,11 +885,11 @@ final class _OperationTimer {
     StackTrace? stackTrace,
   }) {
     if (_terminal) return;
-    final terminalAttrs = _snapshotCallerAttrs(attrs);
+    final terminalAttrs = snapshotLifecycleAttrs(attrs);
     final duration = family.timeSource.monotonicNow() - startedAt;
     final outcome = error == null
-        ? _OperationOutcome.success
-        : _OperationOutcome.failure;
+        ? LifecycleOutcome.success
+        : LifecycleOutcome.failure;
     _finish(
       terminalAttrs: terminalAttrs,
       outcome: outcome,
@@ -934,11 +902,11 @@ final class _OperationTimer {
 
   void cancel({Map<String, Object?> attrs = const {}}) {
     if (_terminal) return;
-    final terminalAttrs = _snapshotCallerAttrs(attrs);
+    final terminalAttrs = snapshotLifecycleAttrs(attrs);
     final duration = family.timeSource.monotonicNow() - startedAt;
     _finish(
       terminalAttrs: terminalAttrs,
-      outcome: _OperationOutcome.cancelled,
+      outcome: LifecycleOutcome.cancelled,
       duration: duration,
       contained: false,
     );
@@ -948,8 +916,8 @@ final class _OperationTimer {
     if (_terminal) return;
     final duration = family.timeSource.monotonicNow() - startedAt;
     final outcome = error == null
-        ? _OperationOutcome.success
-        : _OperationOutcome.failure;
+        ? LifecycleOutcome.success
+        : LifecycleOutcome.failure;
     _finish(
       terminalAttrs: const <String, Object?>{},
       outcome: outcome,
@@ -962,7 +930,7 @@ final class _OperationTimer {
 
   void _finish({
     required Map<String, Object?> terminalAttrs,
-    required _OperationOutcome outcome,
+    required LifecycleOutcome outcome,
     required Duration duration,
     Object? error,
     StackTrace? stackTrace,
@@ -978,13 +946,7 @@ final class _OperationTimer {
       stackTrace: stackTrace,
     );
     if (contained) {
-      try {
-        emit();
-      } catch (failure) {
-        writeFallbackDiagnostic(
-          'logsmith: operation timer end failed: $failure',
-        );
-      }
+      emitLifecycleContained('operation timer end failed', emit);
     } else {
       emit();
     }

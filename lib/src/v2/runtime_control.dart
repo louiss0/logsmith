@@ -6,6 +6,7 @@ import 'fallback_diagnostics.dart';
 import 'logger.dart';
 import 'record.dart';
 import 'repeat_identity.dart';
+import 'reserved_attrs.dart';
 import 'time_source.dart';
 
 /// Observer hook invoked for one controlled record decision.
@@ -600,17 +601,17 @@ Map<String, Object?> _summaryAttrs(
   Map<String, Object?> base,
   _RepeatBurst burst,
 ) {
-  final existing = base['logsmith'];
+  final existing = base[logsmithAttrKey];
   final logsmith = <String, Object?>{
     if (existing is Map<String, Object?>) ...existing,
-    'repeat': <String, Object?>{
+    logsmithRepeatAttrKey: <String, Object?>{
       'suppressed': burst.suppressed,
       'window': burst.policy.window,
       'pass_through': burst.policy.passThrough,
     },
   };
   return Map<String, Object?>.unmodifiable(
-    normalizeAttrs({...base, 'logsmith': logsmith}),
+    normalizeAttrs({...base, logsmithAttrKey: logsmith}),
   );
 }
 
