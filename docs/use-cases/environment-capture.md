@@ -164,7 +164,7 @@ static T run<T>(
 - `PrintCapture` is portable. Its zone print hook uses `dart:async` only, and the web-selected portable-core import graph contains no `dart:io` or `dart:isolate`.
 - `StdioCapture` and `EnvironmentCapture` are native-only. They are exported only from `package:logsmith/logsmith.dart` and are not part of `package:logsmith/logsmith_core.dart`; the dependency-boundary check keeps the native stdio capture module out of the web-selected core graph.
 - Print capture covers Dart `print` only. It does not intercept direct `dart:io` `stdout`/`stderr` writes, direct browser `console.*` calls, or embedder-native output. Stdio capture covers Dart's `dart:io` seams only.
-- This is not a browser console destination claim. Portable-core browser behavior tests exist separately, and the narrow `web-compatible` support claim remains pending the required CI matrix.
+- This is not a browser console destination claim. Portable-core browser behavior tests pass in the required Chrome-on-Ubuntu matrix; see [Platform support and portable imports](platform.md).
 
 ## Related guides
 

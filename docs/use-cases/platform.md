@@ -64,15 +64,15 @@ Adapter output failures and drops are contained. When no error hook is configure
 
 Output failures on either path never escape the logging call. The zone-scoped `runWithAdapterDiagnosticSink` test seam is internal and is not part of the public logger API.
 
-## Browser test evidence and pending web-compatible claim
+## Browser test evidence and web-compatible claim
 
-Browser behavior tests for `package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` exist under `browser_test/`.
+`package:logsmith/logsmith_core.dart` and `package:logsmith/serialization.dart` are `web-compatible`.
 
 - The browser behavior suite under `browser_test/` exercises portable records and deep attr merging, composition adapters, runtime control with pause/replay and repeat coalescing, timers, structural grouping, visual scopes, `SinkLogger`, concrete serializers, `PrintCapture`, and `IsolateIdentity` web behavior.
-- Local verification ran the suite in Microsoft Edge (Chromium) 159 on Windows with Dart `3.13.2` under both `dart2js` (`dart test browser_test -p edge -c dart2js`) and `dart2wasm` (`dart test browser_test -p chrome -c dart2wasm` with `CHROME_EXECUTABLE` pointing at the Edge binary).
-- `.github/workflows/ci.yml` configures the required matrix in Chrome on `ubuntu-latest` with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm`. That exact Chrome-on-Ubuntu matrix is defined in CI but has not been executed in this environment.
+- The required support matrix — Chrome on `ubuntu-latest` with Dart `3.13.2` and `stable` under both `dart2js` and `dart2wasm` — runs in the `browser` job of `.github/workflows/ci.yml` and passes for all four combinations.
+- The same suite also passed locally in Microsoft Edge (Chromium) 159 on Windows with Dart `3.13.2` under both `dart2js` (`dart test browser_test -p edge -c dart2js`) and `dart2wasm` (`dart test browser_test -p chrome -c dart2wasm` with `CHROME_EXECUTABLE` pointing at the Edge binary).
 
-The narrow `web-compatible` support claim for `logsmith_core.dart` and `serialization.dart` is therefore pending that CI matrix and must not be read as already established. Until the matrix passes, treat browser support as locally evidenced in Chromium (Edge) under both compilers rather than as a completed support claim.
+The narrow `web-compatible` support claim applies only to `logsmith_core.dart` and `serialization.dart`.
 
 This is a narrow claim. It is not a browser support claim for `package:logsmith/logsmith.dart` (the native superset), not a Node support claim, and not a browser-console destination claim. Native destinations such as `TerminalLogger`, `MachineLogger`, `FileLogger`, `StdioCapture`, and `EnvironmentCapture` remain absent from the portable core. Browser visual rendering, browser console grouping or styling, severity-to-console-method semantics, and direct browser `console.*` capture are not claimed. Integration recipes are VM-tested only; they may say adapter logic avoids `dart:io`, but no recipe makes an end-to-end browser behavior claim.
 
