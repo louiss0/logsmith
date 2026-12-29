@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:logsmith/logsmith.dart';
 import 'package:logsmith/serialization.dart' as serialization;
+import 'package:logsmith/src/isolate_identity_capture_unsupported.dart';
 import 'package:test/test.dart';
 
 void _captureAndSend(SendPort sendPort) {
@@ -25,6 +26,22 @@ void main() {
       expect(identity.vmId, startsWith('isolates/'));
     }
   });
+
+  test(
+    'platforms without isolate support report a documented UnsupportedError',
+    () {
+      expect(
+        captureIsolateIdentity,
+        throwsA(
+          isA<UnsupportedError>().having(
+            (error) => error.message,
+            'message',
+            contains('IsolateIdentity.capture is not supported'),
+          ),
+        ),
+      );
+    },
+  );
 
   test('spawned isolates capture distinct identities', () async {
     final receive = ReceivePort();
