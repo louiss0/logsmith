@@ -11,6 +11,32 @@ A single log event: level, message, timestamp, typed attributes, and optional me
 A string-keyed, closed-set value attached to a Record through the attrs map. Null is an explicit structured value distinct from absence. Not a public wrapper type.
 _Avoid_: field, tag, property
 
+**Custom level**:
+An application-defined severity outside the built-in severity set. It classifies event severity; it is not a category label, tag, or operational grouping mechanism.
+_Avoid_: log type
+
+**Integration recipe**:
+Guidance showing how application code composes logsmith with an external library or service hook. It is not a published integration package and has no separate package versioning contract.
+
+**Sentry channel segmentation**:
+The Sentry recipe's mutually exclusive assignment of a Record to breadcrumb or structured-log delivery according to severity. It is independent of whether the Record also creates a Sentry issue event.
+
+**Hybrid error-event capture**:
+The Sentry recipe policy that creates issue events from a combination of severity and error presence rather than either signal alone.
+
+**Debug payload encoder**:
+The conservative conversion used by debug integration recipes to represent already materialized simple payload values as bounded, redacted structured attrs. It is not a general object serializer, normal-record payload mechanism, or permission to copy arbitrary object representations.
+_Avoid_: reflection serialization, raw payload logging
+
+**HTTP client-traffic logging**:
+Logging outbound HTTP requests, responses, errors, timing, retries, or cancellation as Records. Distinct from sending logs to an HTTP destination and from inbound HTTP server request logging.
+
+**HTTP operation**:
+The logical outbound HTTP exchange requested by application code, regardless of how many physical attempts a retry mechanism performs for it.
+
+**HTTP attempt**:
+One physical effort to complete an HTTP operation. An operation can have one or more attempts when retries are used.
+
 **Logger**:
 The call-site object through which application code emits structured log events. Use-case loggers provide concrete behavior; rendering shape, output format, destination, and delivery are configuration concerns rather than user-assembled pipeline stages.
 
@@ -29,11 +55,63 @@ A use-case logger that writes log events to a file artifact using format-aware e
 **File rotation**:
 The replacement of an active log file with a fresh file according to size or time limits, while retaining a bounded set of backup files.
 
+**Environment bridge**:
+An explicitly scoped capability that converts output written outside the Logger API into Records for a destination pipeline. It is active only for the dynamic region and isolate where it is installed.
+_Avoid_: console wrapping
+
+**Portable core**:
+The platform-independent logging model and composition capabilities available in native and web runtimes. It excludes platform-specific destinations, terminal capability detection, files, and native stdio behavior.
+
+**Native superset**:
+The native-oriented public API surface that includes portable logging capabilities plus terminal, machine, file, and native environment-bridging behavior for VM applications.
+
+**Severity-aware sink routing**:
+Routing Records to caller-provided primary or error text sinks according to severity. It is an abstract text-output boundary and does not imply stdout, stderr, or browser console methods.
+
+**Web-compatible**:
+A narrow support claim meaning the Portable core and record serialization are verified in browser JavaScript and Wasm runtimes. It is not a claim that native destinations, Node, or the full package are browser-supported.
+
 **Composite logger**:
 A logger that forwards each event to multiple child loggers in order.
 
 **Async logger**:
 A logger wrapper that moves delivery off the logging call path through a bounded queue.
+
+**Runtime controller**:
+The explicit mutable state object that governs runtime admission, pause/replay, and repeat coalescing for one controlled logging pipeline.
+
+**Controlled logger**:
+A logger whose events are subject to a Runtime controller before delivery to an inner logger.
+
+**Repeat burst**:
+A consecutive sequence of events considered the same for repeat coalescing. A burst ends after a quiet period, when a different event arrives, or at a lifecycle boundary.
+
+**Structural attr grouping**:
+An ergonomic way to place attrs in nested map structure. It has no operational lifetime or visual grouping semantics. Distinct from a Visual scope.
+
+**Namespace-context grouping**:
+A form of Structural attr grouping where a derived logger places future attrs inside a nested attr namespace.
+
+**Visual scope**:
+A named operational lifetime whose membership is rendered visually in terminal output and represented structurally in Records. Distinct from structural attr grouping.
+
+**Scope logger**:
+A logger-like object associated with a Visual scope. Events logged through it belong to that scope; deriving it with attrs preserves scope membership.
+
+**Named timer**:
+A measured lifetime identified by a caller-visible label plus a unique instance identity within one timer-enabled logger family. It can be controlled through an explicit handle or label convenience.
+
+**Scoped operation timer**:
+A measured operation lifetime with lexical or manual boundaries and optional nested operation identity. It does not create Visual scope membership or visual grouping.
+
+**Measurement context**:
+The object supplied to a lexical scoped operation timer for starting nested child operation timers. It is not a Logger and does not make ordinary Records members of the measured operation.
+
+**Timer-enabled logger**:
+A logger adapter that adds timer behavior around an inner logger. The adapter and its derived loggers form one timer family sharing identity, label, and time-source state.
+
+**Time source**:
+The explicit monotonic-time and cancellable-scheduling capability shared by timers and repeat coalescing. It does not own wall-clock Record timestamps.
 
 **Callback logger**:
 A custom-output logger that delivers each Record to user-supplied callback code.
