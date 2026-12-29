@@ -1,0 +1,5 @@
+# This recipe package is a separate pub package with its own dependency lanes.
+# Keep analysis self-contained so the repository-level `package:lints` include
+# (which is not a dependency of this package) does not leak into recipe
+# analysis or formatting. The root analyzer still excludes recipe packages.
+analyzer: {}

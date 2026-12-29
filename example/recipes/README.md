@@ -47,3 +47,9 @@ Implemented recipe families:
 - [`riverpod/`](riverpod/README.md) — application-owned pure-Dart
   `ProviderObserver` recipe (normal, debug, and experimental mutation variants)
   verified against `riverpod: 3.5.0`.
+- [`sentry/`](sentry/README.md) — application-owned Sentry bridge recipe with
+  segmented breadcrumbs/structured logs and hybrid issue events, verified in
+  floating major lanes `sentry: ^9.30.2` (`lanes/v9/`) and `sentry: ^10.10.0`
+  (`lanes/v10/`) with one shared source and controlled fake-sink tests. It uses
+  the same conservative redaction key vocabulary as the shared debug payload
+  encoder without copying the encoder itself.

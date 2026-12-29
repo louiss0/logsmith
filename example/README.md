@@ -67,7 +67,7 @@ Recipe packages are added under one directory per family:
 | Dio | exact `dio: 5.11.1` | `recipes/dio/` |
 | Bloc | exact `bloc: 9.2.2` | `recipes/bloc/` |
 | Riverpod | exact `riverpod: 3.5.0` | [`recipes/riverpod/`](recipes/riverpod/README.md) |
-| Sentry | floating major lanes `sentry: ^9.30.2` and `sentry: ^10.10.0` | `recipes/sentry/` with `lanes/v9/` and `lanes/v10/` |
+| Sentry | floating major lanes `sentry: ^9.30.2` and `sentry: ^10.10.0` | [`recipes/sentry/`](recipes/sentry/README.md) with `lanes/v9/` and `lanes/v10/` |
 
 The shared recipe layout is:
 
@@ -299,6 +299,74 @@ dart pub get
 dart analyze
 dart test
 ```
+
+### Sentry recipe
+
+[`recipes/sentry/`](recipes/sentry/README.md) is the copyable Sentry recipe
+package, verified in floating major lanes `sentry: ^9.30.2` and
+`sentry: ^10.10.0` with one shared recipe source. The factory
+`createSentryLogger` plus `SentryRecipeConfig` returns a logsmith
+`CallbackLogger` and forwards immutable records through three independent Sentry
+surfaces:
+
+```dart
+import 'package:logsmith/logsmith_core.dart';
+import 'package:sentry/sentry.dart';
+import 'package:logsmith_recipe_sentry/logsmith_recipe_sentry.dart';
+
+await Sentry.init((options) {
+  options.dsn = 'https://examplePublicKey@o0.ingest.sentry.io/0';
+  // v9.30.2: options.enableLogs = true; v10: always enabled, filter with beforeSendLog.
+});
+final log = createSentryLogger(name: 'checkout');
+log.info('order accepted', attrs: {'order_id': 'ord-7341'});
+await Sentry.close();
+```
+
+- The application owns `Sentry.init`, close, flush, sampling, and options; the
+  recipe never initializes, closes, flushes, or buffers telemetry. Records
+  before initialization are Sentry-side no-ops.
+- Trace/debug records become breadcrumbs; info-and-above records become
+  structured logs through public `Sentry.logger`. The channels are segmented
+  and mutually exclusive, and disabling one drops that delivery instead of
+  rerouting it.
+- Error events are independent hybrid capture: error-or-more-severe records
+  carrying `Record.error` create issue events, and fatal records create an
+  issue even without an error object. Complete `SentryEvent` values carry the
+  original timestamp, logger, bounded message, mapped level, throwable, stack
+  trace, and a custom `logsmith` context; the immutable `Record` is passed in
+  `Hint` under `logsmith.record`. Fatal without error remains message-style.
+- Structured-log levels use numeric floor mapping onto Sentry's six levels;
+  breadcrumb/event levels floor onto Sentry's narrower set with trace clamped to
+  debug. `success` maps to `info`. Lossy mappings preserve original level
+  identity (`logsmith.level_name`, `logsmith.level_value`) while exact built-in
+  mappings do not add redundant metadata.
+- Structured logs use public `Sentry.logger` for trace correlation and preserve
+  original `Record.time` as UTC ISO-8601 `logsmith.time`; breadcrumbs and events
+  preserve exact record timestamps natively. Messages are raw but bounded at a
+  configurable 8192 characters with a stable `<truncated>` marker.
+- Structured attrs flatten nested maps with dot keys, canonicalize scalars per
+  the machine schema, keep homogeneous supported scalar arrays typed, and encode
+  mixed/nested iterables as bounded canonical JSON. Null paths live in
+  `logsmith.null_attrs`; first-wins flattening collisions live in
+  `logsmith.collision_attrs`. Redaction runs before conversion with the shared
+  conservative key vocabulary and `<redacted>` replacement. Breadcrumbs use
+  redacted canonical nested data; issue events use a custom `logsmith` context,
+  never tags, deprecated `extra`, or fingerprint fields. Structured logs include
+  only error runtime type as `logsmith.error_type`, never raw error
+  messages/objects or stack traces.
+- Production adapters wrap static `Sentry.logger`, `Sentry.captureEvent`, and
+  `Sentry.addBreadcrumb`; tests inject narrow structured-log, event, and
+  breadcrumb sinks instead of implementing all of `Hub`. A synchronous
+  pre-conversion filter defaults to allow-all; filter and sink failures are
+  contained and reported through the optional external error hook without
+  recursing through the same bridge. Capture is non-blocking and cross-record
+  ordering is not guaranteed. The canonical recipe omits custom Sentry
+  `Integration` glue.
+- v9/v10 initialization notes, including the `enableLogs` / `beforeSendLog`
+  difference and resolved lane versions, live in
+  [`recipes/sentry/README.md`](recipes/sentry/README.md). No browser-support
+  claim is made; lanes are VM-only and tests use fake sinks with no network.
 
 ### Dependency lanes and verification
 
