@@ -11,6 +11,7 @@ example/recipes/
   shared/
     debug_payload_encoder.dart
     debug_payload_encoder_example.dart
+    http_recipe_support.dart
   <family>/
     pubspec.yaml                 # exact-version recipe package
     lib/                         # copyable recipe source
@@ -30,3 +31,9 @@ The shared debug payload encoder is documented in
 [`../README.md#shared-debug-payload-encoder`](../README.md#shared-debug-payload-encoder)
 and tested from the root test suite at
 `test/recipes/debug_payload_encoder_test.dart`.
+
+`shared/http_recipe_support.dart` is the example-private shared HTTP event
+schema and policy used by the HTTP and Dio recipe families. Recipe packages
+copy it alongside their source; it imports only `package:logsmith/logsmith_core`
+and does not depend on `package:http` or Dio. The `package:http` recipe is
+documented in [`http/README.md`](http/README.md).

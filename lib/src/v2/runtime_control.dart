@@ -5,6 +5,7 @@ import '../level.dart';
 import 'fallback_diagnostics.dart';
 import 'logger.dart';
 import 'record.dart';
+import 'repeat_identity.dart';
 import 'time_source.dart';
 
 /// Observer hook invoked for one controlled record decision.
@@ -30,6 +31,9 @@ final class RuntimeControlCounters {
 
   /// Events suppressed by the disabled state or minimum-level filtering, at
   /// admission or at replay time.
+  ///
+  /// A repeat-burst summary suppressed by then-current filtering also counts
+  /// here.
   final int filtered;
 
   /// Buffered events dropped from a full replay buffer, oldest first.
@@ -38,7 +42,8 @@ final class RuntimeControlCounters {
   /// Buffered events delivered during replay.
   ///
   /// Buffered events filtered at replay time count as [filtered] rather than
-  /// [replayed].
+  /// [replayed]. A repeat-burst summary buffered while paused is a buffered
+  /// event for this accounting.
   final int replayed;
 
   /// Repetitions suppressed by repeat coalescing.
@@ -69,6 +74,17 @@ final class RuntimeControlCounters {
 /// policy and therefore suppresses nothing. [window] is a sliding inactivity
 /// window, [passThrough] counts total consecutive occurrences including the
 /// first, and [key] may override the default repeat identity.
+///
+/// Values are validated with [ArgumentError] when assigned to
+/// [RuntimeController.repeatPolicy]:
+///
+/// - [passThrough] must be at least 1; an allowance of 1 emits only the first
+///   occurrence of a burst, and the second consecutive matching occurrence is
+///   the first suppressed one. An allowance of 0 is rejected because it would
+///   suppress distinct first occurrences.
+/// - [window] must not be negative. A zero window disables coalescing: every
+///   occurrence is its own burst, no repetition is suppressed, and no summary
+///   is emitted.
 final class RepeatCoalescingPolicy {
   /// Creates an immutable repeat-coalescing policy.
   const RepeatCoalescingPolicy({
@@ -78,6 +94,10 @@ final class RepeatCoalescingPolicy {
   });
 
   /// Sliding inactivity window that bounds one repeat burst.
+  ///
+  /// Each matching repeat extends the burst by cancelling and rescheduling at
+  /// most one pending expiration callback through the controller's
+  /// [TimeSource].
   final Duration window;
 
   /// Number of consecutive occurrences emitted before repetitions are
@@ -85,6 +105,13 @@ final class RepeatCoalescingPolicy {
   final int passThrough;
 
   /// Optional caller-supplied repeat identity override.
+  ///
+  /// The callback receives a snapshot record carrying the effective attrs
+  /// known to the controlled pipeline and returns a repeat identity string. A
+  /// non-null result replaces the default identity for that record; returning
+  /// `null` falls back to the default identity. Exceptions thrown by [key] are
+  /// contained and reported through fallback diagnostics, and that record
+  /// also falls back to the default identity.
   final String? Function(Record record)? key;
 }
 
@@ -101,6 +128,11 @@ final class RepeatCoalescingPolicy {
 /// A controller keeps attached controlled compositions available for replay
 /// until they are closed. Closing a controlled logger detaches it while a
 /// controller shared with other compositions keeps governing the rest.
+///
+/// Repeat-burst state belongs to one controlled pipeline family: a
+/// [ControlledLogger] and its [ControlledLogger.withAttrs] derivatives share
+/// bursts, while separate compositions attached to the same controller keep
+/// independent burst state. Counters and hooks aggregate on the controller.
 final class RuntimeController {
   /// Creates a controller with allow-all defaults.
   ///
@@ -126,8 +158,37 @@ final class RuntimeController {
   /// filtered, including [Level.fatal].
   bool enabled = true;
 
+  RepeatCoalescingPolicy? _repeatPolicy;
+
   /// Repeat-coalescing configuration; null disables repeat coalescing.
-  RepeatCoalescingPolicy? repeatPolicy;
+  ///
+  /// Assigning a policy validates it and throws [ArgumentError] for a negative
+  /// [RepeatCoalescingPolicy.window] or a [RepeatCoalescingPolicy.passThrough]
+  /// below 1. Replacing or clearing a policy ends active bursts at their next
+  /// admission, scheduled expiry, or lifecycle boundary; each burst keeps the
+  /// policy that started it.
+  RepeatCoalescingPolicy? get repeatPolicy => _repeatPolicy;
+
+  /// Sets the repeat-coalescing policy after validating it.
+  set repeatPolicy(RepeatCoalescingPolicy? policy) {
+    if (policy != null) {
+      if (policy.passThrough < 1) {
+        throw ArgumentError.value(
+          policy.passThrough,
+          'passThrough',
+          'must be at least 1',
+        );
+      }
+      if (policy.window.isNegative) {
+        throw ArgumentError.value(
+          policy.window,
+          'window',
+          'must not be negative',
+        );
+      }
+    }
+    _repeatPolicy = policy;
+  }
 
   bool _paused = false;
 
@@ -153,7 +214,7 @@ final class RuntimeController {
   int _filtered = 0;
   int _replayDropped = 0;
   int _replayed = 0;
-  final int _coalesced = 0;
+  int _coalesced = 0;
 
   /// Returns an immutable snapshot of this controller's counters.
   RuntimeControlCounters get counters => RuntimeControlCounters(
@@ -170,6 +231,8 @@ final class RuntimeController {
   ///
   /// Events accepted while paused are validated, snapshotted, and buffered
   /// instead of delivered. Calling [pause] while already paused is harmless.
+  /// Pausing does not stop the repeat quiet window: a burst that expires while
+  /// paused produces a summary that enters the pause buffer for replay.
   void pause() {
     _paused = true;
   }
@@ -195,9 +258,12 @@ final class RuntimeController {
     _states.remove(state);
   }
 
-  // Resolves pending repeat-burst state at a lifecycle boundary. Ticket 06
-  // implements burst tracking and summary emission here.
-  void _resolveRepeatState() {}
+  void _reportFiltered(_ControlledEvent event) {
+    _filtered++;
+    if (onFiltered != null) {
+      _invokeHook(onFiltered, event._snapshot(), 'onFiltered');
+    }
+  }
 
   void _reportReplayDropped(Record snapshot) {
     _replayDropped++;
@@ -206,17 +272,26 @@ final class RuntimeController {
     }
   }
 
-  void _admit(_ControlledEvent event, {required bool replayed}) {
+  void _reportCoalesced(Record snapshot) {
+    _coalesced++;
+    if (onCoalesced != null) {
+      _invokeHook(onCoalesced, snapshot, 'onCoalesced');
+    }
+  }
+
+  void _admit(
+    _ControlledLoggerState state,
+    _ControlledEvent event, {
+    required bool replayed,
+  }) {
     if (!enabled || event.level.value < minimumLevel.value) {
-      _filtered++;
-      if (onFiltered != null) {
-        _invokeHook(onFiltered, event._snapshot(), 'onFiltered');
-      }
+      _reportFiltered(event);
       return;
     }
-    // Repeat coalescing decision point: ticket 06 tracks repeat bursts here,
-    // increments `coalesced`, invokes `onCoalesced`, and returns before
-    // delivery for a suppressed repetition.
+    if (!event.isSummary) {
+      final suppressed = state._evaluateRepeat(this, event, _repeatPolicy);
+      if (suppressed) return;
+    }
     if (replayed) {
       _replayed++;
       if (onReplayed != null) {
@@ -258,26 +333,59 @@ final class _ControlledEvent {
     required this.level,
     required this.message,
     required this.attrs,
+    required this.effectiveAttrs,
     required this.error,
     required this.stackTrace,
+    this.isSummary = false,
   });
 
   final Logger target;
   final Level level;
   final String message;
+
+  /// Call-site attrs forwarded to [target] for ordinary delivery.
   final Map<String, Object?> attrs;
+
+  /// Effective attrs known to the controlled pipeline: persistent attrs
+  /// applied through [ControlledLogger.withAttrs] merged under call-site
+  /// attrs. Used for repeat identity, hook snapshots, and summaries.
+  final Map<String, Object?> effectiveAttrs;
+
   final Object? error;
   final StackTrace? stackTrace;
+  final bool isSummary;
 
   Record _snapshot() => Record(
     time: DateTime.now(),
     level: level,
     message: message,
-    attrs: attrs,
+    attrs: effectiveAttrs,
     name: target.name,
     error: error,
     stackTrace: stackTrace,
   );
+}
+
+final class _RepeatBurst {
+  _RepeatBurst({
+    required this.identity,
+    required this.policy,
+    required this.representative,
+  });
+
+  final String identity;
+  final RepeatCoalescingPolicy policy;
+
+  /// First admitted occurrence of the burst. The burst summary uses this
+  /// record's level, message, effective attrs, error, and stack trace, and
+  /// delivers through its target inner logger.
+  final _ControlledEvent representative;
+
+  int occurrences = 1;
+  int suppressed = 0;
+  Duration lastActivity = Duration.zero;
+  ScheduledCallback? timer;
+  int expiryGeneration = 0;
 }
 
 final class _ControlledLoggerState {
@@ -290,6 +398,8 @@ final class _ControlledLoggerState {
   final int capacity;
   final Queue<_BufferedEvent> _buffer = Queue();
   bool _closed = false;
+  bool _resolvingLifecycle = false;
+  _RepeatBurst? _burst;
 
   void _accept(_ControlledEvent event) {
     if (_closed) {
@@ -302,7 +412,7 @@ final class _ControlledLoggerState {
       _bufferEvent(event);
       return;
     }
-    controller._admit(event, replayed: false);
+    controller._admit(this, event, replayed: false);
   }
 
   void _bufferEvent(_ControlledEvent event) {
@@ -318,7 +428,127 @@ final class _ControlledLoggerState {
     final pending = List<_BufferedEvent>.of(_buffer);
     _buffer.clear();
     for (final buffered in pending) {
-      controller._admit(buffered.event, replayed: true);
+      controller._admit(this, buffered.event, replayed: true);
+    }
+  }
+
+  bool _evaluateRepeat(
+    RuntimeController controller,
+    _ControlledEvent event,
+    RepeatCoalescingPolicy? policy,
+  ) {
+    final now = controller.timeSource.monotonicNow();
+    var burst = _burst;
+    if (burst != null) {
+      final policyChanged = policy == null || !identical(burst.policy, policy);
+      final expired =
+          !policyChanged && now - burst.lastActivity >= burst.policy.window;
+      if (policyChanged || expired) {
+        _burst = null;
+        _finishBurst(controller, burst);
+        burst = null;
+      }
+    }
+    if (policy == null) return false;
+
+    final identity = _repeatIdentity(policy, event);
+    if (burst != null && burst.identity == identity) {
+      burst.occurrences++;
+      burst.lastActivity = now;
+      if (policy.window > Duration.zero) {
+        _scheduleBurstExpiry(controller, burst);
+      }
+      if (burst.occurrences <= policy.passThrough) {
+        return false;
+      }
+      burst.suppressed++;
+      controller._reportCoalesced(event._snapshot());
+      return true;
+    }
+    if (burst != null) {
+      _burst = null;
+      _finishBurst(controller, burst);
+    }
+    final started = _RepeatBurst(
+      identity: identity,
+      policy: policy,
+      representative: event,
+    )..lastActivity = now;
+    _burst = started;
+    if (policy.window > Duration.zero) {
+      _scheduleBurstExpiry(controller, started);
+    }
+    return false;
+  }
+
+  void _scheduleBurstExpiry(RuntimeController controller, _RepeatBurst burst) {
+    burst.timer?.cancel();
+    final generation = ++burst.expiryGeneration;
+    burst.timer = controller.timeSource.schedule(burst.policy.window, () {
+      _onBurstExpiry(controller, burst, generation);
+    });
+  }
+
+  void _onBurstExpiry(
+    RuntimeController controller,
+    _RepeatBurst burst,
+    int generation,
+  ) {
+    try {
+      if (_closed ||
+          !identical(_burst, burst) ||
+          burst.expiryGeneration != generation) {
+        return;
+      }
+      _burst = null;
+      burst.timer = null;
+      _emitSummary(controller, burst);
+    } catch (failure) {
+      writeFallbackDiagnostic('logsmith: repeat summary failed: $failure');
+    }
+  }
+
+  void _finishBurst(RuntimeController controller, _RepeatBurst burst) {
+    burst.timer?.cancel();
+    burst.timer = null;
+    burst.expiryGeneration++;
+    _emitSummary(controller, burst);
+  }
+
+  void _resolveRepeatState() {
+    final burst = _burst;
+    if (burst == null) return;
+    _burst = null;
+    _finishBurst(controller, burst);
+  }
+
+  void _discardRepeatState() {
+    final burst = _burst;
+    if (burst == null) return;
+    _burst = null;
+    burst.timer?.cancel();
+    burst.timer = null;
+    burst.expiryGeneration++;
+  }
+
+  void _emitSummary(RuntimeController controller, _RepeatBurst burst) {
+    if (burst.suppressed == 0) return;
+    final representative = burst.representative;
+    final summaryAttrs = _summaryAttrs(representative.effectiveAttrs, burst);
+    final summary = _ControlledEvent(
+      target: representative.target,
+      level: representative.level,
+      message: representative.message,
+      attrs: summaryAttrs,
+      effectiveAttrs: summaryAttrs,
+      error: representative.error,
+      stackTrace: representative.stackTrace,
+      isSummary: true,
+    );
+    if (controller.paused && !_resolvingLifecycle) {
+      _bufferEvent(summary);
+    } else {
+      controller._admit(this, summary, replayed: false);
     }
   }
 
@@ -331,13 +561,20 @@ final class _ControlledLoggerState {
     if (_closed) return;
     _resolveBeforeLifecycle();
     _closed = true;
+    _discardRepeatState();
     controller._detach(this);
     await _invokeInnerLifecycle(flush: false);
   }
 
   void _resolveBeforeLifecycle() {
-    _drainBuffer();
-    controller._resolveRepeatState();
+    final wasResolving = _resolvingLifecycle;
+    _resolvingLifecycle = true;
+    try {
+      _drainBuffer();
+      _resolveRepeatState();
+    } finally {
+      _resolvingLifecycle = wasResolving;
+    }
   }
 
   Future<void> _invokeInnerLifecycle({required bool flush}) async {
@@ -357,6 +594,38 @@ final class _BufferedEvent {
 
   final _ControlledEvent event;
   final Record snapshot;
+}
+
+Map<String, Object?> _summaryAttrs(
+  Map<String, Object?> base,
+  _RepeatBurst burst,
+) {
+  final existing = base['logsmith'];
+  final logsmith = <String, Object?>{
+    if (existing is Map<String, Object?>) ...existing,
+    'repeat': <String, Object?>{
+      'suppressed': burst.suppressed,
+      'window': burst.policy.window,
+      'pass_through': burst.policy.passThrough,
+    },
+  };
+  return Map<String, Object?>.unmodifiable(
+    normalizeAttrs({...base, 'logsmith': logsmith}),
+  );
+}
+
+String _repeatIdentity(RepeatCoalescingPolicy policy, _ControlledEvent event) {
+  final snapshot = event._snapshot();
+  final key = policy.key;
+  if (key != null) {
+    try {
+      final custom = key(snapshot);
+      if (custom != null) return 'k:$custom';
+    } catch (failure) {
+      writeFallbackDiagnostic('logsmith: repeat key failed: $failure');
+    }
+  }
+  return defaultRepeatIdentity(snapshot);
 }
 
 /// A logger that applies a [RuntimeController] to an inner logger.
@@ -386,8 +655,9 @@ final class ControlledLogger extends Logger {
   /// When [controller] is omitted, this logger creates and owns a controller
   /// with allow-all defaults. [replayCapacity] bounds the paused replay buffer
   /// and must be positive. Derived loggers returned by [withAttrs] share the
-  /// same controller and replay state; independent compositions can use
-  /// independent controllers.
+  /// same controller, replay state, repeat-burst state, and lifecycle while
+  /// adding persistent attrs; independent compositions can use independent
+  /// controllers.
   factory ControlledLogger(
     Logger inner, {
     RuntimeController? controller,
@@ -404,15 +674,22 @@ final class ControlledLogger extends Logger {
     return ControlledLogger._(
       inner,
       _ControlledLoggerState(inner, effectiveController, replayCapacity),
+      const <String, Object?>{},
     );
   }
 
-  ControlledLogger._(Logger inner, this._state)
+  ControlledLogger._(Logger inner, this._state, this._persistentAttrs)
     : _inner = inner,
       super(name: inner.name);
 
   final Logger _inner;
   final _ControlledLoggerState _state;
+
+  /// Persistent attrs applied through [ControlledLogger.withAttrs].
+  ///
+  /// Persistent attrs applied directly to [inner] before wrapping remain
+  /// hidden from the controlled pipeline.
+  final Map<String, Object?> _persistentAttrs;
 
   /// The controller governing this logger's pipeline.
   ///
@@ -437,6 +714,7 @@ final class ControlledLogger extends Logger {
         level: level,
         message: message,
         attrs: snapshot,
+        effectiveAttrs: mergeAttrs(_persistentAttrs, snapshot),
         error: error,
         stackTrace: error != null && stackTrace == null
             ? StackTrace.current
@@ -452,7 +730,7 @@ final class ControlledLogger extends Logger {
   /// Flushing does not implicitly resume future paused operation: while the
   /// controller remains paused, later events continue to enter the replay
   /// buffer. Inner lifecycle failures propagate after buffered records have
-  /// been replayed.
+  /// been replayed and pending repeat state has been resolved.
   Future<void> flush() => _state.flush();
 
   /// Replays buffered records according to then-current controls, resolves
@@ -462,14 +740,20 @@ final class ControlledLogger extends Logger {
   /// This method is idempotent. Records logged after close are dropped and
   /// reported through the fallback diagnostic path rather than thrown back to
   /// the caller. Inner close failures propagate after buffered records have
-  /// been replayed and the controlled logger is marked closed.
+  /// been replayed, pending repeat state has been resolved, and the controlled
+  /// logger is marked closed.
   Future<void> close() => _state.close();
 
   /// Returns a derived controlled logger sharing this logger's controller,
-  /// replay state, and lifecycle while adding persistent [attrs].
+  /// replay state, repeat-burst state, and lifecycle while adding persistent
+  /// [attrs].
   @override
   ControlledLogger withAttrs(Map<String, Object?> attrs) {
     final snapshot = Map<String, Object?>.unmodifiable(normalizeAttrs(attrs));
-    return ControlledLogger._(_inner.withAttrs(snapshot), _state);
+    return ControlledLogger._(
+      _inner.withAttrs(snapshot),
+      _state,
+      mergeAttrs(_persistentAttrs, snapshot),
+    );
   }
 }
