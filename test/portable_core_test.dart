@@ -168,10 +168,13 @@ void main() {
   );
   timerHandle.end(attrs: {'rows': 3});
   timerLogger.cancelTimer('missing');
+  final groupedLogger = logger.withGroup('db').withAttrs({'rows': 3});
+  final Map<String, Object?> groupedAttrs = groupAttrs('db', {'rows': 3});
+  groupedLogger.info('grouped', attrs: groupedAttrs);
   print(
     '${const CustomSerializer().encode(record)}${logger.name}'
     '$captured${primary.toString()}${errors.toString()}$sinkLogger'
-    '$timeSource$timerLogger',
+    '$timeSource$timerLogger$groupedLogger$groupedAttrs',
   );
 }
 ''');

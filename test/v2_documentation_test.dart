@@ -82,6 +82,7 @@ void main() {
       final platform = File('docs/use-cases/platform.md');
       final sink = File('docs/use-cases/sink.md');
       final timers = File('docs/use-cases/timers.md');
+      final grouping = File('docs/use-cases/grouping.md');
 
       for (final guide in [
         terminal,
@@ -92,6 +93,7 @@ void main() {
         platform,
         sink,
         timers,
+        grouping,
       ]) {
         expect(guide.existsSync(), isTrue, reason: '${guide.path} must exist');
       }
@@ -247,6 +249,27 @@ void main() {
       ]) {
         expect(timersText, contains(phrase));
       }
+
+      final groupingText = grouping.readAsStringSync();
+      for (final phrase in [
+        'GroupedLogger',
+        'LoggerGrouping',
+        'withGroup',
+        'groupAttrs',
+        'ordinary nested maps',
+        'no hidden group metadata',
+        'deep recursive merge',
+        'dotted-key flattening',
+        'logsmith.scope',
+        'reserved',
+        'cannot overwrite',
+        'timer capability',
+        'StateError',
+        'withAttrs',
+        'explicit null',
+      ]) {
+        expect(groupingText, contains(phrase));
+      }
     });
 
     test('README links the migration guide and use-case guides', () {
@@ -258,6 +281,7 @@ void main() {
         'docs/use-cases/file.md',
         'docs/use-cases/sink.md',
         'docs/use-cases/timers.md',
+        'docs/use-cases/grouping.md',
         'docs/use-cases/composition-custom.md',
         'docs/use-cases/runtime-control.md',
         'docs/use-cases/platform.md',
@@ -382,6 +406,12 @@ void main() {
           '/// Handle for one started timer instance.',
           '/// Named timer operations for timer-capable logger pipelines.',
         ],
+        'lib/src/v2/grouping.dart': [
+          '/// A derived logger that places future attrs inside a nested attr namespace.',
+          '/// Structural attr grouping operations for every [Logger].',
+          '/// Returns a derived logger that nests future attrs under [label].',
+          '/// Nests one attrs object under [label] without affecting future attrs.',
+        ],
         'lib/src/duration_format.dart': [
           '/// Formats [duration] as adaptive compact terminal text.',
         ],
@@ -442,6 +472,7 @@ void main() {
           'example/sink_logger.dart',
           'example/manual_time_source.dart',
           'example/timers.dart',
+          'example/structural_groups.dart',
           'example/runtime_controller.dart',
         ];
         for (final path in examples) {

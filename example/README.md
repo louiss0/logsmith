@@ -26,6 +26,7 @@ dart run example/terminal_logger.dart
 | `sink_logger.dart` | `SinkLogger` | Explicit primary/error `StringSink` routing in the portable core, compact JSON framing, custom serializer injection, an all-primary null threshold, and derived persistent attrs. |
 | `manual_time_source.dart` | `SystemTimeSource`, `ManualTimeSource` | Injectable monotonic time and cancellable single-shot scheduling: real platform timers in production and deterministic time advancement for timer and repeat-coalescing tests. |
 | `timers.dart` | `TimerLogger`, `TimerHandle` | Named timer lifecycle records with deterministic manual time: handle-based success, explicit cancellation, label convenience, failure metadata, and compact terminal duration rendering. |
+| `structural_groups.dart` | `GroupedLogger`, `groupAttrs` | Structural attr grouping: namespace contexts, nested paths, one-shot helpers, recursive deep merging, collisions, explicit nulls, structured versus text/logfmt flattening, reserved `logsmith` structure, and timer capability delegation. |
 | `runtime_controller.dart` | `RuntimeController`, `ControlledLogger`, `RepeatCoalescingPolicy` | Explicit runtime control: numeric minimum-level filtering, the disabled state, pause with bounded replay and oldest-drop overflow, replay-time controls and timestamps, repeat coalescing with deterministic `ManualTimeSource` windows and structured `logsmith.repeat` summaries, counters and hooks, and placement around async and composite loggers. |
 
 Run any one of them directly, for example:
